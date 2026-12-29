@@ -3,18 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>까마귀사자 — v2.0 전체 에셋 및 연출 검수</title>
+    <title>까마귀사자 · v2.0 전체 에셋 및 연출 검수</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700;900&display=swap"
+      rel="stylesheet"
+    />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23faf3e4' stroke='%23c8963e' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23e84a1b'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121015'/%3E%3Cpath d='M32 12 L52 32 L32 52 L12 32 Z' fill='none' stroke='%23e6c373' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23d93848'/%3E%3C/svg%3E"
     />
     <style>
       :root {
-        --bg: #efe4cf;
-        --card: #faf3e4;
-        --border: #c8963e;
-        --ink: #2b1e16;
-        --sub: #5c483b;
+        --bg: #0e0c11;
+        --card: #16141a;
+        --border: rgba(230, 195, 115, 0.28);
+        --gold: #f4dca0;
+        --ink: #faf4e6;
+        --sub: rgba(242, 232, 212, 0.72);
       }
       * {
         box-sizing: border-box;
@@ -22,17 +29,18 @@
       body {
         margin: 0;
         min-height: 100dvh;
-        background: radial-gradient(circle at 50% 0%, #f7eedc 0%, var(--bg) 72%);
+        background: radial-gradient(circle at 50% 0%, #1d1924 0%, var(--bg) 70%);
         color: var(--ink);
-        font-family: 'Pretendard', 'Noto Sans KR', sans-serif;
-        padding: 20px 16px 40px;
+        font-family: 'Noto Sans KR', 'Pretendard', sans-serif;
+        word-break: keep-all;
+        padding: 24px 16px 48px;
       }
       .wrap {
         max-width: 1080px;
         margin: 0 auto;
         display: flex;
         flex-direction: column;
-        gap: 18px;
+        gap: 20px;
       }
       header {
         display: flex;
@@ -40,72 +48,77 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
       }
       h1 {
         margin: 0;
+        font-family: 'Noto Serif KR', serif;
         font-size: clamp(1.26rem, 1rem + 1.4vw, 1.72rem);
+        font-weight: 700;
       }
       .section-title {
-        margin: 6px 0 0;
+        margin: 8px 0 0;
+        font-family: 'Noto Serif KR', serif;
         font-size: 1.04rem;
-        font-weight: 900;
-        color: var(--ink);
-        border-left: 4px solid var(--border);
+        font-weight: 700;
+        color: var(--gold);
+        border-left: 3px solid var(--gold);
         padding-left: 10px;
       }
       .back-link {
         display: inline-flex;
         align-items: center;
         min-height: 44px;
-        padding: 8px 16px;
-        border-radius: 999px;
-        background: linear-gradient(135deg, #ffe07d, #e89b2d);
-        border: 2px solid var(--ink);
-        color: var(--ink);
-        font-weight: 900;
+        padding: 8px 18px;
+        border-radius: 8px;
+        background: var(--gold);
+        color: #140f0c;
+        font-weight: 700;
         text-decoration: none;
       }
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 14px;
+        gap: 16px;
       }
       .grid-2 {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 14px;
+        gap: 16px;
       }
       .grid-3 {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 14px;
+        gap: 16px;
       }
       .card {
         background: var(--card);
-        border: 1.5px solid var(--border);
-        border-radius: 16px;
-        padding: 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
         display: flex;
         flex-direction: column;
-        gap: 9px;
-        box-shadow: 0 8px 24px rgba(43, 30, 22, 0.14);
+        gap: 10px;
       }
       .card h2 {
         margin: 0;
+        font-family: 'Noto Serif KR', serif;
         font-size: 0.92rem;
+        font-weight: 700;
         color: var(--ink);
       }
       .card p {
         margin: 0;
-        font-size: 0.77rem;
+        font-size: 0.78rem;
         color: var(--sub);
       }
       canvas {
         width: 100%;
         height: 200px;
-        border-radius: 12px;
-        border: 1px solid rgba(43, 30, 22, 0.25);
-        background: #f2e8d4;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #0d0b10;
       }
       .keyart-canvas {
         height: 300px;
@@ -366,7 +379,7 @@
         const xs = [88, 220, 352];
         const combos = [3, 8, 13];
         REFLECT_TIERS.forEach((tier, idx) => {
-          drawReflectBeamShape(cvBeams, xs[idx], 220, 16, tier.beamWidth, tier, pulse);
+          drawReflectBeamShape(cvBeams, xs[idx], 220, 16, tier.beamWidth, tier, pulse, t);
           drawComboBadgeShape(cvBeams, xs[idx], 44, combos[idx], 1 + Math.sin(t * 4 + idx) * 0.06, 1);
         });
 

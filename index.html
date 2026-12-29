@@ -6,10 +6,16 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <title>까마귀사자 — 사계절 수호전</title>
+    <title>까마귀사자 · 사계절 수호전</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700;900&display=swap"
+      rel="stylesheet"
+    />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23faf3e4' stroke='%23c8963e' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23e84a1b'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121015'/%3E%3Cpath d='M32 12 L52 32 L32 52 L12 32 Z' fill='none' stroke='%23e6c373' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23d93848'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="./style.css" />
   </head>
@@ -23,12 +29,12 @@
           aria-label="까마귀사자 게임 화면"
         ></canvas>
 
-        <!-- 대작 오락실 풀블리드 타이틀 오버레이 (중앙 사자·까마귀 비가림) -->
+        <!-- 1. 수묵·금박 시네마틱 풀블리드 타이틀 -->
         <section class="title-overlay" id="titleOverlay" aria-label="메인 타이틀">
           <div class="title-top-bar">
-            <div class="title-best-chip">
-              <span>최고기록</span>
-              <strong id="titleHighScore">0</strong>
+            <div class="meta-readout">
+              <span class="meta-label">최고기록</span>
+              <strong class="meta-num" id="titleHighScore">0</strong>
             </div>
             <button
               type="button"
@@ -37,27 +43,50 @@
               aria-label="음향 켜기 또는 끄기"
               aria-pressed="true"
             >
-              <span class="sound-icon" id="titleSoundIcon" aria-hidden="true">♪</span>
+              <svg
+                class="sound-svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path class="svg-speaker" d="M11 5L6 9H3v6h3l5 4V5z" />
+                <path class="svg-wave" d="M15.5 8.5a5 5 0 0 1 0 7" />
+                <path class="svg-wave" d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+                <path class="svg-mute" d="M16 9l5 6M21 9l-5 6" />
+              </svg>
               <span class="sound-text" id="titleSoundText">음향 켬</span>
             </button>
           </div>
 
           <div class="title-logo-group">
             <h1 class="arcade-logo">까마귀사자</h1>
+            <div class="ornament-rule" aria-hidden="true">
+              <span class="rule-line"></span>
+              <span class="rule-diamond"></span>
+              <span class="rule-line"></span>
+            </div>
             <p class="arcade-subtitle">사계절 수호전</p>
           </div>
 
           <div class="title-bottom-cta">
-            <button type="button" class="arcade-start-btn" id="startBtn">출전하기</button>
+            <button type="button" class="arcade-start-btn" id="startBtn">
+              <span class="btn-diamond" aria-hidden="true"></span>
+              <span>출전하기</span>
+              <span class="btn-diamond" aria-hidden="true"></span>
+            </button>
             <p class="title-controls-hint">
-              이동: 방향키/드래그 · 흡수: 스페이스 · 합동기(3회): 엑스/쉬프트
+              이동 방향키·드래그 / 흡수 스페이스 / 합동기 엑스·쉬프트
             </p>
           </div>
         </section>
 
-        <!-- 상단 한지·금테 전투 HUD -->
+        <!-- 2. 절제된 수묵·금선 상단 전투 HUD -->
         <header class="hud-top is-hidden" id="hudTop" aria-live="polite">
-          <div class="boss-card">
+          <div class="boss-hud">
             <div class="boss-meta">
               <div class="boss-title-group">
                 <span class="season-tag" id="seasonTag">[봄]</span>
@@ -65,8 +94,12 @@
               </div>
               <span class="pattern-badge" id="patternNameLabel">꽃비 부채꼴</span>
             </div>
-            <div class="boss-hp-track" role="progressbar" aria-label="보스 체력">
-              <div class="boss-hp-fill" id="bossHpFill"></div>
+            <div class="boss-hp-shell">
+              <span class="hp-end-diamond" aria-hidden="true"></span>
+              <div class="boss-hp-track" role="progressbar" aria-label="보스 체력">
+                <div class="boss-hp-fill" id="bossHpFill"></div>
+              </div>
+              <span class="hp-end-diamond" aria-hidden="true"></span>
             </div>
           </div>
 
@@ -77,29 +110,42 @@
             </div>
 
             <div class="right-status">
-              <div class="score-chip">
+              <div class="score-readout">
                 <span class="chip-label">점수</span>
                 <strong class="chip-value" id="scoreValue">0</strong>
               </div>
-              <div class="score-chip">
+              <div class="score-readout">
                 <span class="chip-label">최고</span>
                 <strong class="chip-value" id="highScoreValue">0</strong>
               </div>
               <button
                 type="button"
-                class="sound-toggle"
+                class="sound-toggle is-compact"
                 id="soundToggleBtn"
                 aria-label="음향 켜기 또는 끄기"
                 aria-pressed="true"
               >
-                <span class="sound-icon" id="soundIcon" aria-hidden="true">♪</span>
+                <svg
+                  class="sound-svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path class="svg-speaker" d="M11 5L6 9H3v6h3l5 4V5z" />
+                  <path class="svg-wave" d="M15.5 8.5a5 5 0 0 1 0 7" />
+                  <path class="svg-mute" d="M16 9l5 6M21 9l-5 6" />
+                </svg>
                 <span class="sound-text" id="soundText">음향 켬</span>
               </button>
             </div>
           </div>
         </header>
 
-        <!-- 보스전 인트로 초상화 스토리 대화 컷신 -->
+        <!-- 3. 시네마틱 초상화 스토리 대화 컷신 -->
         <section
           class="dialogue-overlay is-hidden"
           id="dialogueOverlay"
@@ -124,25 +170,28 @@
 
           <div class="dialogue-box" id="dialogueBox" role="button" tabindex="0">
             <div class="dialogue-header">
-              <span class="dialogue-speaker" id="dialogueSpeaker">까마귀</span>
+              <div class="speaker-wrap">
+                <span class="speaker-diamond" aria-hidden="true"></span>
+                <span class="dialogue-speaker" id="dialogueSpeaker">까마귀</span>
+              </div>
               <button type="button" class="dialogue-skip-btn" id="dialogueSkipBtn">
                 건너뛰기
               </button>
             </div>
             <p class="dialogue-text" id="dialogueText"></p>
-            <p class="dialogue-next-hint">클릭 · 탭 · 스페이스로 진행 ▸</p>
+            <p class="dialogue-next-hint">클릭 · 탭 · 스페이스로 진행</p>
           </div>
         </section>
 
-        <!-- 무대 시작 / 격파 전환 배너 -->
+        <!-- 4. 수묵 두루마리 무대 배너 -->
         <div class="stage-banner is-hidden" id="stageBanner" role="status" aria-live="assertive">
-          <p class="stage-banner-sub" id="stageBannerSub">전투 개시!</p>
+          <p class="stage-banner-sub" id="stageBannerSub">전투 개시</p>
           <h2 class="stage-banner-title" id="stageBannerTitle">
             제1무대 · 봄 — 꽃바람의 수호령
           </h2>
         </div>
 
-        <!-- 하단 사자후 게이지 + 범례 + 합동기/흡수 버튼 -->
+        <!-- 5. 하단 사자후 게이지 + 미니 범례 + 조각된 금선 원형 조작부 -->
         <div class="hud-bottom is-hidden" id="hudBottom">
           <div class="charge-panel" aria-label="사자후 충전 및 탄막 범례">
             <div class="charge-header">
@@ -186,9 +235,9 @@
           </div>
         </div>
 
-        <!-- 한 장짜리 시네마틱 최종 엔딩 오버레이 (ending_scene.png 위) -->
+        <!-- 6. 갤러리급 한 장짜리 시네마틱 엔딩 화면 -->
         <section class="ending-overlay is-hidden" id="endingOverlay" aria-label="사계절 평정 엔딩">
-          <div class="ending-top-badge">사계절 평정 — 끝</div>
+          <div class="ending-top-badge">사계절 평정 · 끝</div>
 
           <div class="ending-bottom-panel">
             <p class="ending-epilogue" id="endingEpilogue"></p>
@@ -217,13 +266,18 @@
       </div>
     </main>
 
-    <!-- 도전 종료(게임오버) 중앙 안전 영역 모달 -->
+    <!-- 도전 종료(게임오버) 수묵·금선 모달 -->
     <div class="modal-backdrop is-hidden" id="modalBackdrop" role="dialog" aria-modal="true">
       <section class="modal-card" id="gameOverModal">
         <p class="modal-eyebrow is-crimson">전투 불능</p>
         <h2 class="modal-title">도전 종료</h2>
+        <div class="ornament-rule is-compact" aria-hidden="true">
+          <span class="rule-line"></span>
+          <span class="rule-diamond"></span>
+          <span class="rule-line"></span>
+        </div>
         <p class="modal-desc">
-          회피 탄막을 피해 불꽃 구슬을 흡수하고 다시 맞서 보세요.
+          회피 탄막을 피해 불꽃 구슬을 흡수한 뒤 사자후로 반격해 보세요.
         </p>
 
         <div class="result-stats">

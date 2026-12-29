@@ -6,10 +6,8 @@ export const BULLET_TYPE = {
 };
 
 /**
- * 계절별 테마 탄막 + 2무대 예고선(warning telegraph) 통합 관리자
- * - spring: 벚꽃 불꽃 구슬 / 흑자주 가시 파편
- * - summer: 태양 화구 / 청백·암적 열선 창 (+ 0.55초 붉은 점선 예고선)
- * - autumn: 붉은 단풍 불씨 구슬 / 회전하는 흑적색 낙엽 칼날
+ * 차세대 2D HDR 탄막 & 모션블러 궤적 + 2/4무대 경고 예고선 관리자
+ * - 모든 탄막에 최근 6프레임 궤적(ribbon trail)과 가산 혼합 발광(bloom) + 고대비 코어를 결합
  */
 export class BulletManager {
   constructor() {
@@ -35,6 +33,7 @@ export class BulletManager {
       age: 0,
       beingAbsorbed: false,
       angle: Math.atan2(vy, vx),
+      trail: [{ x, y }],
     });
   }
 
@@ -51,7 +50,6 @@ export class BulletManager {
   }
 
   update(dt, player, { onAbsorb, onPlayerHit }) {
-    // 1) 예고선 타이머 갱신 및 완료 시 탄막 발사
     for (let i = this.telegraphs.length - 1; i >= 0; i -= 1) {
       const tg = this.telegraphs[i];
       if (!tg) continue;
@@ -62,13 +60,19 @@ export class BulletManager {
       }
     }
 
-    // 2) 탄막 이동 및 흡수/피격 판정
-    const margin = 72;
+    const margin = 76;
     for (let i = this.bullets.length - 1; i >= 0; i -= 1) {
       if (i >= this.bullets.length) continue;
       const b = this.bullets[i];
       if (!b) continue;
       b.age += dt;
+
+      // 궤적 기록 (모션블러 꼬리)
+      b.trail.push({ x: b.x, y: b.y });
+      const maxTrail = b.beingAbsorbed ? 9 : 6;
+      if (b.trail.length > maxTrail) {
+        b.trail.shift();
+      }
 
       const dx = player.x - b.x;
       const dy = player.y - b.y;
@@ -130,7 +134,6 @@ export class BulletManager {
   }
 
   render(ctx, time) {
-    // 예고선은 탄막 아래 레이어에 먼저 렌더링
     for (let i = 0; i < this.telegraphs.length; i += 1) {
       const tg = this.telegraphs[i];
       const progress = 1 - Math.max(0, tg.timer / tg.duration);
@@ -140,56 +143,122 @@ export class BulletManager {
     for (let i = 0; i < this.bullets.length; i += 1) {
       const b = this.bullets[i];
       if (b.type === BULLET_TYPE.ABSORBABLE) {
-        drawAbsorbableBullet(ctx, b.x, b.y, b.radius, time + b.age, b.beingAbsorbed, b.angle, b.style);
+        drawAbsorbableBullet(
+          ctx,
+          b.x,
+          b.y,
+          b.radius,
+          time + b.age,
+          b.beingAbsorbed,
+          b.angle,
+          b.style,
+          b.trail
+        );
       } else {
-        drawDodgeBullet(ctx, b.x, b.y, b.angle, b.radius, time + b.age, b.style);
+        drawDodgeBullet(ctx, b.x, b.y, b.angle, b.radius, time + b.age, b.style, b.trail);
       }
     }
   }
 }
 
 /**
- * 2무대 '폭염 교차열선' 붉은 점선 경고 예고선
+ * 레이저 조준형 시네마틱 경고 예고선 (발사 직전 수렴)
  */
 export function drawTelegraphLine(ctx, x1, y1, x2, y2, progress = 0.5, time = 0) {
-  const pulse = 0.55 + 0.45 * Math.sin(time * 28);
-  const alpha = 0.45 + progress * 0.45;
+  const pulse = 0.55 + 0.45 * Math.sin(time * 32);
+  const spread = (1 - progress) * 10;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
 
   ctx.save();
-  // 밝은 배경 대비용 얇은 먹선 배경 띠
-  ctx.globalAlpha = alpha * 0.45;
-  ctx.strokeStyle = '#2b0910';
-  ctx.lineWidth = 6.5;
-  ctx.setLineDash([14, 10]);
-  ctx.lineDashOffset = -time * 140;
+  // 수렴하는 위험 범위 띠
+  ctx.globalAlpha = 0.16 + progress * 0.24;
+  ctx.fillStyle = '#ff1f4c';
+  ctx.beginPath();
+  ctx.moveTo(x1 + nx * (spread + 2), y1 + ny * (spread + 2));
+  ctx.lineTo(x2 + nx * (spread + 2), y2 + ny * (spread + 2));
+  ctx.lineTo(x2 - nx * (spread + 2), y2 - ny * (spread + 2));
+  ctx.lineTo(x1 - nx * (spread + 2), y1 - ny * (spread + 2));
+  ctx.closePath();
+  ctx.fill();
+
+  // 중앙 고대비 먹선 + 백열 조준선
+  ctx.globalAlpha = 0.55 + progress * 0.4;
+  ctx.strokeStyle = 'rgba(20, 6, 12, 0.72)';
+  ctx.lineWidth = 4.5;
+  ctx.setLineDash([16, 8]);
+  ctx.lineDashOffset = -time * 180;
   ctx.beginPath();
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
 
-  // 선명한 붉은 경고 점선
-  ctx.globalAlpha = alpha * (0.75 + pulse * 0.25);
-  ctx.strokeStyle = progress > 0.72 ? '#ffef9f' : '#ff244c';
-  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.75 + pulse * 0.25;
+  ctx.strokeStyle = progress > 0.78 ? '#ffffff' : '#ff2e58';
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
 
-  // 발사 원점 경고 링
+  // 발사 원점 회전 마름모 조준경
   ctx.setLineDash([]);
-  ctx.fillStyle = '#ff244c';
-  ctx.strokeStyle = '#2b0910';
+  ctx.translate(x1, y1);
+  ctx.rotate(time * 4 + progress * Math.PI);
+  const r = 7 + (1 - progress) * 11;
+  ctx.strokeStyle = '#ff2e58';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(x1, y1, 6 + (1 - progress) * 7, 0, Math.PI * 2);
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r, 0);
+  ctx.lineTo(0, r);
+  ctx.lineTo(-r, 0);
+  ctx.closePath();
   ctx.stroke();
 
   ctx.restore();
 }
 
+const ABSORB_STYLE_PALETTE = {
+  spring: {
+    ink: '#2d0c09',
+    outer: '#e84a1b',
+    mid: '#ffc440',
+    glow: 'rgba(255, 168, 48, 0.52)',
+    trail: 'rgba(255, 190, 64, 0.65)',
+    accent: '#ffd4e5',
+  },
+  summer: {
+    ink: '#301004',
+    outer: '#f05a1a',
+    mid: '#ffdc52',
+    glow: 'rgba(255, 196, 56, 0.58)',
+    trail: 'rgba(255, 208, 72, 0.72)',
+    accent: '#fff6c2',
+  },
+  autumn: {
+    ink: '#2b090b',
+    outer: '#c92a2a',
+    mid: '#f5a629',
+    glow: 'rgba(235, 118, 42, 0.54)',
+    trail: 'rgba(242, 134, 48, 0.68)',
+    accent: '#ffe082',
+  },
+  winter: {
+    ink: '#091933',
+    outer: '#1472b8',
+    mid: '#7ce8ff',
+    glow: 'rgba(92, 224, 255, 0.58)',
+    trail: 'rgba(124, 232, 255, 0.7)',
+    accent: '#e8fbff',
+  },
+};
+
 /**
- * 흡수 가능 탄막 (spring: 벚꽃 불꽃 구슬 / summer: 태양 화구 / autumn: 붉은 단풍 불씨 구슬)
+ * 흡수 가능 탄막 (부드러운 궤적 리본 + HDR Bloom + 먹선 대비 + 계절 회전 문양)
  */
 export function drawAbsorbableBullet(
   ctx,
@@ -199,139 +268,144 @@ export function drawAbsorbableBullet(
   time,
   beingAbsorbed = false,
   angle = Math.PI / 2,
-  style = 'spring'
+  style = 'spring',
+  trail = null
 ) {
-  const cfg = BULLET_CONFIG.absorbable;
+  const pal = ABSORB_STYLE_PALETTE[style] || ABSORB_STYLE_PALETTE.spring;
   const pulse = 1 + Math.sin(time * 13) * 0.08;
   const r = radius * pulse;
 
   ctx.save();
+
+  // 1) 부드러운 모션블러 리본 궤적
+  if (trail && trail.length > 1) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 1; i < trail.length; i += 1) {
+      const ratio = i / trail.length;
+      ctx.strokeStyle = pal.trail;
+      ctx.globalAlpha = ratio * (beingAbsorbed ? 0.75 : 0.45);
+      ctx.lineWidth = r * 1.15 * ratio;
+      ctx.beginPath();
+      ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+      ctx.lineTo(trail[i].x, trail[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   ctx.translate(x, y);
 
-  // 1) 진행 방향 반대로 타오르는 불꽃 꼬리
+  // 2) HDR 가산 혼합 광륜 (밝은 배경에서도 빛나는 입체감)
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const bloomR = r * (beingAbsorbed ? 2.5 : 2.05);
+  const bloom = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, bloomR);
+  bloom.addColorStop(0, pal.glow);
+  bloom.addColorStop(0.55, 'rgba(255, 220, 120, 0.16)');
+  bloom.addColorStop(1, 'rgba(255, 220, 120, 0)');
+  ctx.fillStyle = bloom;
+  ctx.beginPath();
+  ctx.arc(0, 0, bloomR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 3) 진행 방향 반대로 흐르는 짧은 불꽃 꼬리
   ctx.save();
   ctx.rotate(angle + Math.PI);
-  const tailLen = beingAbsorbed ? r * 2.7 : r * 2.0;
+  const tailLen = beingAbsorbed ? r * 2.4 : r * 1.7;
   const tailGrad = ctx.createLinearGradient(0, 0, tailLen, 0);
-  if (style === 'summer') {
-    tailGrad.addColorStop(0, 'rgba(255, 224, 92, 0.96)');
-    tailGrad.addColorStop(0.55, 'rgba(240, 108, 31, 0.72)');
-    tailGrad.addColorStop(1, 'rgba(240, 108, 31, 0)');
-  } else if (style === 'autumn') {
-    tailGrad.addColorStop(0, 'rgba(255, 212, 92, 0.95)');
-    tailGrad.addColorStop(0.5, 'rgba(209, 54, 43, 0.72)');
-    tailGrad.addColorStop(1, 'rgba(209, 54, 43, 0)');
-  } else if (style === 'winter') {
-    tailGrad.addColorStop(0, 'rgba(166, 244, 255, 0.96)');
-    tailGrad.addColorStop(0.55, 'rgba(36, 152, 214, 0.75)');
-    tailGrad.addColorStop(1, 'rgba(18, 62, 118, 0)');
-  } else {
-    tailGrad.addColorStop(0, 'rgba(255, 196, 61, 0.92)');
-    tailGrad.addColorStop(0.55, 'rgba(232, 74, 27, 0.65)');
-    tailGrad.addColorStop(1, 'rgba(232, 74, 27, 0)');
-  }
+  tailGrad.addColorStop(0, pal.mid);
+  tailGrad.addColorStop(0.6, pal.outer);
+  tailGrad.addColorStop(1, 'rgba(255, 120, 40, 0)');
+  ctx.globalAlpha = 0.78;
   ctx.fillStyle = tailGrad;
   ctx.beginPath();
-  ctx.moveTo(0, -r * 0.72);
-  ctx.quadraticCurveTo(tailLen * 0.6, -r * 0.32, tailLen, 0);
-  ctx.quadraticCurveTo(tailLen * 0.6, r * 0.32, 0, r * 0.72);
+  ctx.moveTo(0, -r * 0.65);
+  ctx.quadraticCurveTo(tailLen * 0.55, -r * 0.25, tailLen, 0);
+  ctx.quadraticCurveTo(tailLen * 0.55, r * 0.25, 0, r * 0.65);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
 
-  // 2) 외곽 먹선 + 화염 구슬 바탕
+  // 4) 선명한 먹선 외곽 + 입체 에너지 구슬
   ctx.beginPath();
-  ctx.arc(0, 0, r + 2.0, 0, Math.PI * 2);
-  ctx.fillStyle = style === 'winter' ? '#0d1e38' : cfg.inkColor;
+  ctx.arc(0, 0, r + 1.8, 0, Math.PI * 2);
+  ctx.fillStyle = pal.ink;
   ctx.fill();
 
-  const orbGrad = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.12, 0, 0, r);
-  if (style === 'summer') {
-    orbGrad.addColorStop(0, '#ffffff');
-    orbGrad.addColorStop(0.45, '#ffd447');
-    orbGrad.addColorStop(1, '#f05a1a');
-  } else if (style === 'autumn') {
-    orbGrad.addColorStop(0, '#fff7cc');
-    orbGrad.addColorStop(0.48, '#f59f29');
-    orbGrad.addColorStop(1, '#c92a2a');
-  } else if (style === 'winter') {
-    orbGrad.addColorStop(0, '#ffffff');
-    orbGrad.addColorStop(0.46, '#7ce8ff');
-    orbGrad.addColorStop(1, '#1472b8');
-  } else {
-    orbGrad.addColorStop(0, cfg.coreColor);
-    orbGrad.addColorStop(0.5, cfg.midColor);
-    orbGrad.addColorStop(1, cfg.outerColor);
-  }
+  const orbGrad = ctx.createRadialGradient(-r * 0.24, -r * 0.24, r * 0.1, 0, 0, r);
+  orbGrad.addColorStop(0, '#ffffff');
+  orbGrad.addColorStop(0.42, pal.mid);
+  orbGrad.addColorStop(1, pal.outer);
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fillStyle = orbGrad;
   ctx.fill();
 
-  // 3) 계절별 회전 문양
+  // 5) 계절 회전 문양
   ctx.save();
   if (style === 'summer') {
     ctx.rotate(time * 5.2);
-    ctx.fillStyle = '#fff5b8';
-    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = pal.accent;
+    ctx.globalAlpha = 0.9;
     for (let i = 0; i < 6; i += 1) {
       ctx.rotate(Math.PI / 3);
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.92);
-      ctx.lineTo(-r * 0.2, -r * 0.32);
-      ctx.lineTo(r * 0.2, -r * 0.32);
+      ctx.moveTo(0, -r * 0.9);
+      ctx.lineTo(-r * 0.18, -r * 0.3);
+      ctx.lineTo(r * 0.18, -r * 0.3);
       ctx.closePath();
       ctx.fill();
     }
   } else if (style === 'autumn') {
     ctx.rotate(time * 4.6);
-    ctx.fillStyle = '#ffe082';
-    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = pal.accent;
+    ctx.globalAlpha = 0.9;
     for (let i = 0; i < 3; i += 1) {
       ctx.rotate((Math.PI * 2) / 3);
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.88);
-      ctx.lineTo(-r * 0.28, -r * 0.25);
-      ctx.lineTo(0, -r * 0.12);
-      ctx.lineTo(r * 0.28, -r * 0.25);
+      ctx.lineTo(-r * 0.25, -r * 0.24);
+      ctx.lineTo(0, -r * 0.1);
+      ctx.lineTo(r * 0.25, -r * 0.24);
       ctx.closePath();
       ctx.fill();
     }
   } else if (style === 'winter') {
-    // 6각 청색 영혼 눈꽃 문양
     ctx.rotate(time * 3.8);
-    ctx.strokeStyle = '#e8fbff';
+    ctx.strokeStyle = pal.accent;
     ctx.lineWidth = 1.6;
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.95;
     for (let i = 0; i < 6; i += 1) {
       ctx.rotate(Math.PI / 3);
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.25);
+      ctx.moveTo(0, -r * 0.24);
       ctx.lineTo(0, -r * 0.86);
       ctx.stroke();
     }
   } else {
     ctx.rotate(time * 4.2);
-    ctx.fillStyle = cfg.petalColor;
-    ctx.globalAlpha = 0.82;
+    ctx.fillStyle = pal.accent;
+    ctx.globalAlpha = 0.86;
     for (let i = 0; i < 5; i += 1) {
       ctx.rotate((Math.PI * 2) / 5);
       ctx.beginPath();
-      ctx.ellipse(0, -r * 0.48, r * 0.2, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -r * 0.48, r * 0.19, r * 0.34, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
   ctx.restore();
 
-  // 4) 백열 중심 코어
+  // 6) 백열 코어 + 흡입 중 마력 링
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2);
   ctx.fill();
 
   if (beingAbsorbed) {
-    ctx.strokeStyle = style === 'winter' ? '#b8f5ff' : '#fff5b8';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(0, 0, r + 4.5, 0, Math.PI * 2);
     ctx.stroke();
@@ -341,20 +415,51 @@ export function drawAbsorbableBullet(
 }
 
 /**
- * 회피 전용 탄막
- * (spring: 흑자주 가시 파편 / summer: 청백·암적 열선 창 / autumn: 회전 낙엽 칼날 / winter: 빙결 고드름 창)
+ * 회피 전용 탄막 (어두운 먹선 + 날선 궤적 + 위험 진홍/빙청 코어)
  */
-export function drawDodgeBullet(ctx, x, y, angle, radius, time = 0, style = 'spring') {
+export function drawDodgeBullet(
+  ctx,
+  x,
+  y,
+  angle,
+  radius,
+  time = 0,
+  style = 'spring',
+  trail = null
+) {
   const cfg = BULLET_CONFIG.dodgeOnly;
   const glint = 0.78 + Math.sin(time * 18) * 0.22;
 
   ctx.save();
+
+  // 날카로운 검기/빙기 모션 트레일
+  if (trail && trail.length > 1) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    const trailColor =
+      style === 'winter'
+        ? 'rgba(30, 108, 184, 0.55)'
+        : style === 'summer'
+          ? 'rgba(218, 36, 68, 0.58)'
+          : 'rgba(130, 18, 52, 0.52)';
+    for (let i = 1; i < trail.length; i += 1) {
+      const ratio = i / trail.length;
+      ctx.strokeStyle = trailColor;
+      ctx.globalAlpha = ratio * 0.62;
+      ctx.lineWidth = Math.max(2, radius * 0.85 * ratio);
+      ctx.beginPath();
+      ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+      ctx.lineTo(trail[i].x, trail[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   ctx.translate(x, y);
 
   if (style === 'winter') {
-    // 진한 감청 외곽의 날카로운 빙결 고드름 창
     ctx.rotate(angle);
-    const len = 23;
+    const len = 24;
     const w = 7.2;
 
     ctx.beginPath();
@@ -367,20 +472,56 @@ export function drawDodgeBullet(ctx, x, y, angle, radius, time = 0, style = 'spr
     ctx.closePath();
 
     const iceGrad = ctx.createLinearGradient(-len, 0, len, 0);
-    iceGrad.addColorStop(0, '#0f2347');
-    iceGrad.addColorStop(0.45, '#1d5696');
-    iceGrad.addColorStop(1, '#d9f7ff');
+    iceGrad.addColorStop(0, '#0c1d3d');
+    iceGrad.addColorStop(0.45, '#1d5da3');
+    iceGrad.addColorStop(1, '#e0f9ff');
     ctx.fillStyle = iceGrad;
     ctx.fill();
 
-    ctx.lineWidth = 2.6;
-    ctx.strokeStyle = '#09162e';
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#071226';
     ctx.stroke();
 
-    // 예리한 빙결 능선 섬광
     ctx.globalAlpha = glint;
-    ctx.strokeStyle = '#e8fbff';
+    ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.55, 0);
+    ctx.lineTo(len * 0.85, 0);
+    ctx.stroke();
+
+    ctx.restore();
+    return;
+  }
+
+  if (style === 'summer') {
+    ctx.rotate(angle);
+    const len = 26;
+    const w = 6.6;
+
+    ctx.beginPath();
+    ctx.moveTo(len, 0);
+    ctx.lineTo(2, -w);
+    ctx.lineTo(-len * 0.85, -w * 0.42);
+    ctx.lineTo(-len, 0);
+    ctx.lineTo(-len * 0.85, w * 0.42);
+    ctx.lineTo(2, w);
+    ctx.closePath();
+
+    const spearGrad = ctx.createLinearGradient(-len, 0, len, 0);
+    spearGrad.addColorStop(0, '#3a0716');
+    spearGrad.addColorStop(0.5, '#c41e3a');
+    spearGrad.addColorStop(1, '#e0ffff');
+    ctx.fillStyle = spearGrad;
+    ctx.fill();
+
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#18050c';
+    ctx.stroke();
+
+    ctx.globalAlpha = glint;
+    ctx.strokeStyle = '#c8ffff';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(-len * 0.55, 0);
     ctx.lineTo(len * 0.82, 0);
@@ -390,77 +531,34 @@ export function drawDodgeBullet(ctx, x, y, angle, radius, time = 0, style = 'spr
     return;
   }
 
-  if (style === 'summer') {
-    // 청백/암적 교차 열선 창 (길고 예리한 광선 창)
-    ctx.rotate(angle);
-    const len = 24;
-    const w = 6.5;
-
-    ctx.beginPath();
-    ctx.moveTo(len, 0);
-    ctx.lineTo(2, -w);
-    ctx.lineTo(-len * 0.85, -w * 0.45);
-    ctx.lineTo(-len, 0);
-    ctx.lineTo(-len * 0.85, w * 0.45);
-    ctx.lineTo(2, w);
-    ctx.closePath();
-
-    const spearGrad = ctx.createLinearGradient(-len, 0, len, 0);
-    spearGrad.addColorStop(0, '#4a0b1e');
-    spearGrad.addColorStop(0.5, '#b81d38');
-    spearGrad.addColorStop(1, '#d9ffff');
-    ctx.fillStyle = spearGrad;
-    ctx.fill();
-
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = '#1a060e';
-    ctx.stroke();
-
-    // 청백 고열 심지
-    ctx.globalAlpha = glint;
-    ctx.strokeStyle = '#b8ffff';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.55, 0);
-    ctx.lineTo(len * 0.78, 0);
-    ctx.stroke();
-
-    ctx.restore();
-    return;
-  }
-
   if (style === 'autumn') {
-    // 회전하는 흑적색 낙엽 칼날 (초승달/수리검 실루엣)
-    ctx.rotate(time * 11.5);
-    const r = radius + 6;
+    ctx.rotate(time * 12);
+    const r = radius + 6.5;
 
-    // 3날 회전 칼날
     for (let i = 0; i < 3; i += 1) {
       ctx.rotate((Math.PI * 2) / 3);
       ctx.beginPath();
-      ctx.moveTo(0, -r * 0.25);
-      ctx.quadraticCurveTo(r * 0.95, -r * 0.85, r * 1.05, 0);
-      ctx.quadraticCurveTo(r * 0.42, -r * 0.08, 0, r * 0.25);
+      ctx.moveTo(0, -r * 0.24);
+      ctx.quadraticCurveTo(r * 0.96, -r * 0.86, r * 1.06, 0);
+      ctx.quadraticCurveTo(r * 0.42, -r * 0.08, 0, r * 0.24);
       ctx.closePath();
 
-      ctx.fillStyle = '#240b14';
+      ctx.fillStyle = '#200811';
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#140409';
+      ctx.strokeStyle = '#100308';
       ctx.stroke();
 
-      // 붉은 검기 날선 테두리
-      ctx.strokeStyle = '#ff2a4b';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#ff2a4f';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(r * 0.15, -r * 0.35);
+      ctx.moveTo(r * 0.14, -r * 0.34);
       ctx.quadraticCurveTo(r * 0.86, -r * 0.72, r * 1.0, 0);
       ctx.stroke();
     }
 
-    // 중심 진홍 코어
-    ctx.fillStyle = '#ff2a4b';
-    ctx.strokeStyle = '#140409';
+    ctx.fillStyle = '#ff2a4f';
+    ctx.strokeStyle = '#120308';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
@@ -471,7 +569,7 @@ export function drawDodgeBullet(ctx, x, y, angle, radius, time = 0, style = 'spr
     return;
   }
 
-  // 기본(spring): 흑자주 가시 파편
+  // spring: 흑자주 가시 파편
   ctx.rotate(angle);
   const halfLen = cfg.length * 0.5;
   const halfW = cfg.width * 0.5;
@@ -492,11 +590,11 @@ export function drawDodgeBullet(ctx, x, y, angle, radius, time = 0, style = 'spr
   ctx.fillStyle = bodyGrad;
   ctx.fill();
 
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.5;
   ctx.strokeStyle = cfg.inkColor;
   ctx.stroke();
 
-  ctx.lineWidth = 1.25;
+  ctx.lineWidth = 1.3;
   ctx.strokeStyle = cfg.crimsonCore;
   ctx.stroke();
 

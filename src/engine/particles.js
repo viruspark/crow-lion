@@ -8,8 +8,8 @@ import {
 } from '../config.js';
 
 /**
- * 파티클, 흡수 소용돌이, 연속 흡수 콤보 배지(×N), 사자후 광선 & 섬광,
- * 까마귀 검은 깃털 추적 타격, 계절별 전경 파티클(벚꽃/불티/단풍), 화면 흔들림 통합 이펙트 관리자
+ * 차세대 2D 대기광(God-rays), 다층 심도 파티클(원경·중경·전경 보케),
+ * 플라즈마 나선 사자후 광선, 수묵·금박 콤보 숫자, 합동기 시네마틱 참격 통합 이펙트 엔진
  */
 export class EffectsManager {
   constructor() {
@@ -19,22 +19,20 @@ export class EffectsManager {
     this.feathers = [];
     this.callouts = [];
     this.petals = [];
+    this.bokehForeground = [];
     this.season = 'spring';
     this.shakeMagnitude = 0;
     this.shakeDuration = 0;
     this.shakeTimer = 0;
 
-    // 사자후 발사 순간 화면 섬광
     this.flashAlpha = 0;
     this.flashTimer = 0;
     this.flashDuration = 0.14;
 
-    // 연속 흡수 콤보 배지 상태
     this.comboCount = 0;
     this.comboPopTimer = 0;
     this.comboHoldTimer = 0;
 
-    // '까마귀사자 합동기' 필살기 연출 상태
     this.ultimateTimer = 0;
     this.ultimateDuration = 1.35;
     this.ultimateOrigin = { x: LOGICAL_WIDTH * 0.5, y: LOGICAL_HEIGHT * 0.55 };
@@ -52,40 +50,51 @@ export class EffectsManager {
   _initPetals(season = 'spring') {
     const cfg = SEASON_PARTICLE_CONFIG[season] || SEASON_PARTICLE_CONFIG.spring;
     this.petals = [];
+    this.bokehForeground = [];
+    const isSummer = season === 'summer';
+    const isAutumn = season === 'autumn';
+    const isWinter = season === 'winter';
+
+    // 중경·원경 계절 파티클
     for (let i = 0; i < cfg.count; i += 1) {
-      const isSummer = season === 'summer';
-      const isAutumn = season === 'autumn';
-      const isWinter = season === 'winter';
+      const depth = 0.55 + Math.random() * 0.65;
       this.petals.push({
         x: Math.random() * LOGICAL_WIDTH,
         y: Math.random() * LOGICAL_HEIGHT,
-        vx: isSummer
+        vx: (isSummer
           ? (Math.random() - 0.5) * 26
           : isWinter
             ? -36 - Math.random() * 44
             : isAutumn
               ? -32 - Math.random() * 30
-              : -20 - Math.random() * 26,
-        vy: isSummer
+              : -20 - Math.random() * 26) * depth,
+        vy: (isSummer
           ? -(34 + Math.random() * 46)
           : isWinter
             ? 44 + Math.random() * 52
             : isAutumn
               ? 38 + Math.random() * 42
-              : 30 + Math.random() * 38,
-        size: isSummer
-          ? 3.5 + Math.random() * 4
-          : isWinter
-            ? 4.2 + Math.random() * 5
-            : isAutumn
-              ? 6 + Math.random() * 6
-              : 5 + Math.random() * 6.5,
+              : 30 + Math.random() * 38) * depth,
+        size: (isSummer ? 3.5 + Math.random() * 3.8 : isWinter ? 4 + Math.random() * 4.5 : 5 + Math.random() * 6) * depth,
         rot: Math.random() * Math.PI * 2,
         rotSpeed: (Math.random() - 0.5) * (isAutumn ? 3.6 : 2.6),
         swayPhase: Math.random() * Math.PI * 2,
-        alpha: 0.48 + Math.random() * 0.44,
+        alpha: 0.38 + Math.random() * 0.44,
         color: cfg.colors[i % cfg.colors.length],
         stroke: cfg.stroke,
+      });
+    }
+
+    // 전경 심도(Depth-of-Field) 부드러운 보케 파티클 (카메라 앞을 빠르게 스침)
+    for (let i = 0; i < 8; i += 1) {
+      this.bokehForeground.push({
+        x: Math.random() * LOGICAL_WIDTH,
+        y: Math.random() * LOGICAL_HEIGHT,
+        vx: isSummer ? (Math.random() - 0.5) * 35 : -55 - Math.random() * 45,
+        vy: isSummer ? -(65 + Math.random() * 55) : 75 + Math.random() * 65,
+        radius: 16 + Math.random() * 22,
+        alpha: 0.08 + Math.random() * 0.1,
+        color: cfg.colors[i % cfg.colors.length],
       });
     }
   }
@@ -111,28 +120,27 @@ export class EffectsManager {
     this.ultimateTimer = durationSec;
     this.ultimateOrigin = { x: playerX, y: playerY };
     this.ultimateTarget = { x: bossX, y: bossY };
-    this.triggerScreenFlash(0.62, 0.34);
+    this.triggerScreenFlash(0.68, 0.36);
 
-    // 금빛·청빛 이중 충격파
     this.shockwaves.push({
       x: playerX,
       y: playerY,
       radius: 24,
-      maxRadius: 340,
-      life: 0.55,
-      maxLife: 0.55,
+      maxRadius: 360,
+      life: 0.58,
+      maxLife: 0.58,
       color: '#ffe066',
-      ink: '#2b1e16',
+      ink: '#1a0e0a',
     });
     this.shockwaves.push({
       x: bossX,
       y: bossY,
       radius: 28,
-      maxRadius: 240,
-      life: 0.52,
-      maxLife: 0.52,
+      maxRadius: 270,
+      life: 0.54,
+      maxLife: 0.54,
       color: '#7ce8ff',
-      ink: '#0e2544',
+      ink: '#081830',
     });
 
     this.spawnHitBurst(bossX, bossY, '#ffe066', '#2b1e16');
@@ -176,58 +184,58 @@ export class EffectsManager {
   }
 
   spawnAbsorbBurst(x, y) {
-    for (let i = 0; i < 9; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 70 + Math.random() * 145;
+      const spd = 80 + Math.random() * 170;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        size: 3.2 + Math.random() * 3.6,
-        life: 0.26 + Math.random() * 0.16,
-        maxLife: 0.42,
-        color: i % 2 === 0 ? '#fff6bd' : '#ff8c2b',
+        size: 2.8 + Math.random() * 3.4,
+        life: 0.25 + Math.random() * 0.16,
+        maxLife: 0.41,
+        color: i % 2 === 0 ? '#fff9d6' : '#ffaa33',
         outline: '#3b120b',
-        additive: false,
+        spark: i % 3 === 0,
       });
     }
   }
 
   spawnHitBurst(x, y, color = '#ff4772', darkOutline = '#2b101d') {
-    for (let i = 0; i < 18; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 100 + Math.random() * 240;
+      const spd = 110 + Math.random() * 260;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        size: 3.5 + Math.random() * 4.8,
-        life: 0.34 + Math.random() * 0.22,
-        maxLife: 0.56,
+        size: 3.2 + Math.random() * 4.5,
+        life: 0.32 + Math.random() * 0.22,
+        maxLife: 0.54,
         color,
         outline: darkOutline,
-        additive: false,
+        spark: i % 2 === 0,
       });
     }
   }
 
   spawnFeatherImpact(x, y) {
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 85 + Math.random() * 170;
+      const spd = 95 + Math.random() * 185;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        size: 3.4 + Math.random() * 3.4,
-        life: 0.28 + Math.random() * 0.16,
-        maxLife: 0.44,
-        color: i % 3 === 0 ? '#ffd166' : '#241836',
+        size: 3.2 + Math.random() * 3.2,
+        life: 0.26 + Math.random() * 0.16,
+        maxLife: 0.42,
+        color: i % 3 === 0 ? '#ffe07d' : '#1b1129',
         outline: '#ffd166',
-        additive: false,
+        spark: true,
       });
     }
   }
@@ -239,12 +247,12 @@ export class EffectsManager {
         y: y + (Math.random() - 0.5) * 14,
         vx: (Math.random() - 0.5) * 34,
         vy: 30 + Math.random() * 45,
-        size: 3.5 + Math.random() * 3.2,
+        size: 3.4 + Math.random() * 3.0,
         life: 0.26 + Math.random() * 0.14,
         maxLife: 0.4,
         color: i === 0 ? '#1b1129' : '#ffd166',
         outline: i === 0 ? '#ffd166' : '#2b1810',
-        additive: false,
+        spark: i === 1,
       });
     }
   }
@@ -254,18 +262,18 @@ export class EffectsManager {
     const r = PLAYER_CONFIG.absorbRadius * (0.85 + Math.random() * 0.25);
     const sx = playerX + Math.cos(a) * r;
     const sy = playerY + Math.sin(a) * r;
-    const spd = 250 + Math.random() * 90;
+    const spd = 270 + Math.random() * 90;
     this.particles.push({
       x: sx,
       y: sy,
       vx: -Math.cos(a) * spd,
       vy: -Math.sin(a) * spd,
-      size: 2.8 + Math.random() * 2.5,
+      size: 2.6 + Math.random() * 2.4,
       life: 0.22,
       maxLife: 0.22,
-      color: '#ffdf6b',
-      outline: '#5c240a',
-      additive: false,
+      color: '#ffe57f',
+      outline: '#4a1c08',
+      spark: true,
     });
   }
 
@@ -278,15 +286,16 @@ export class EffectsManager {
       life: tier.beamDurationMs / 1000,
       maxLife: tier.beamDurationMs / 1000,
       tier,
+      seed: Math.random() * 10,
     });
 
     this.shockwaves.push({
       x,
       y: y - 18,
       radius: 26,
-      maxRadius: 105 + tier.id * 48,
-      life: 0.36,
-      maxLife: 0.36,
+      maxRadius: 112 + tier.id * 50,
+      life: 0.38,
+      maxLife: 0.38,
       color: tier.colorMid,
       ink: tier.inkEdge,
     });
@@ -295,15 +304,31 @@ export class EffectsManager {
       x,
       y: Math.max(70, targetY),
       radius: 22,
-      maxRadius: 88 + tier.id * 38,
-      life: 0.34,
-      maxLife: 0.34,
+      maxRadius: 96 + tier.id * 40,
+      life: 0.36,
+      maxLife: 0.36,
       color: tier.colorOuter,
       ink: tier.inkEdge,
     });
 
+    // 사자후 발사구 상승 불꽃 스파크
+    for (let i = 0; i < 12 + tier.id * 5; i += 1) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * tier.beamWidth * 0.8,
+        y: y - 34,
+        vx: (Math.random() - 0.5) * 140,
+        vy: -(280 + Math.random() * 340),
+        size: 3 + Math.random() * 3.5,
+        life: 0.28 + Math.random() * 0.16,
+        maxLife: 0.44,
+        color: i % 2 === 0 ? '#ffffff' : tier.colorMid,
+        outline: tier.inkEdge,
+        spark: true,
+      });
+    }
+
     this.triggerScreenFlash(tier.flashAlpha ?? 0.3, 0.15);
-    this.spawnCallout(x, y - 78, tier.label, '#fff6d6', '#3d1608');
+    this.spawnCallout(x, y - 82, tier.label, '#fff7df', '#231008');
   }
 
   spawnCrowFeathers({ startX, startY, count, damage }) {
@@ -322,15 +347,15 @@ export class EffectsManager {
     }
   }
 
-  spawnCallout(x, y, text, color = '#fff7df', stroke = '#2b1810') {
+  spawnCallout(x, y, text, color = '#fff7df', stroke = '#1a0e0a') {
     this.callouts.push({
       x,
       y,
       text,
       color,
       stroke,
-      life: 0.9,
-      maxLife: 0.9,
+      life: 0.88,
+      maxLife: 0.88,
     });
   }
 
@@ -361,7 +386,6 @@ export class EffectsManager {
       this.ultimateTimer = Math.max(0, this.ultimateTimer - dt);
     }
 
-    // 계절별 전경 파티클 (봄: 벚꽃잎 / 여름: 상승 불티·햇살 / 가을: 흩날리는 단풍잎)
     const isSummer = this.season === 'summer';
     for (let i = 0; i < this.petals.length; i += 1) {
       const p = this.petals[i];
@@ -371,20 +395,37 @@ export class EffectsManager {
       p.rot += p.rotSpeed * dt;
 
       if (isSummer) {
-        if (p.y < -16) {
-          p.y = LOGICAL_HEIGHT + 16;
+        if (p.y < -18) {
+          p.y = LOGICAL_HEIGHT + 18;
           p.x = Math.random() * LOGICAL_WIDTH;
         }
-        if (p.x < -16) p.x = LOGICAL_WIDTH + 16;
-        if (p.x > LOGICAL_WIDTH + 16) p.x = -16;
+        if (p.x < -18) p.x = LOGICAL_WIDTH + 18;
+        if (p.x > LOGICAL_WIDTH + 18) p.x = -18;
       } else {
-        if (p.y > LOGICAL_HEIGHT + 16) {
-          p.y = -16;
+        if (p.y > LOGICAL_HEIGHT + 18) {
+          p.y = -18;
           p.x = Math.random() * LOGICAL_WIDTH;
         }
-        if (p.x < -16) {
-          p.x = LOGICAL_WIDTH + 16;
+        if (p.x < -18) p.x = LOGICAL_WIDTH + 18;
+      }
+    }
+
+    // 전경 보케 파티클 이동
+    for (let i = 0; i < this.bokehForeground.length; i += 1) {
+      const b = this.bokehForeground[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (isSummer) {
+        if (b.y < -50) {
+          b.y = LOGICAL_HEIGHT + 50;
+          b.x = Math.random() * LOGICAL_WIDTH;
         }
+      } else {
+        if (b.y > LOGICAL_HEIGHT + 50) {
+          b.y = -50;
+          b.x = Math.random() * LOGICAL_WIDTH;
+        }
+        if (b.x < -50) b.x = LOGICAL_WIDTH + 50;
       }
     }
 
@@ -397,8 +438,8 @@ export class EffectsManager {
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= 0.95;
-      p.vy *= 0.95;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
     }
 
     for (let i = this.beams.length - 1; i >= 0; i -= 1) {
@@ -445,7 +486,7 @@ export class EffectsManager {
       }
 
       f.trail.push({ x: f.x, y: f.y });
-      if (f.trail.length > 8) f.trail.shift();
+      if (f.trail.length > 9) f.trail.shift();
 
       f.x += f.vx * dt;
       f.y += f.vy * dt;
@@ -454,9 +495,73 @@ export class EffectsManager {
     for (let i = this.callouts.length - 1; i >= 0; i -= 1) {
       const c = this.callouts[i];
       c.life -= dt;
-      c.y -= 38 * dt;
+      c.y -= 36 * dt;
       if (c.life <= 0) this.callouts.splice(i, 1);
     }
+  }
+
+  /**
+   * 실시간 계절별 빛내림(God-rays) + 시네마틱 엣지 비네팅
+   */
+  renderAtmosphericLighting(ctx, time) {
+    ctx.save();
+
+    // 1) 사선 빛내림 광선(God-rays)
+    ctx.globalCompositeOperation = 'lighter';
+    const rayColor =
+      this.season === 'summer'
+        ? 'rgba(255, 224, 130, 0.11)'
+        : this.season === 'autumn'
+          ? 'rgba(255, 178, 108, 0.1)'
+          : this.season === 'winter'
+            ? 'rgba(176, 232, 255, 0.1)'
+            : 'rgba(255, 238, 210, 0.09)';
+
+    for (let i = 0; i < 3; i += 1) {
+      const sway = Math.sin(time * 0.45 + i * 2.1) * 28;
+      const topX = 95 + i * 165 + sway;
+      const grad = ctx.createLinearGradient(topX, 0, topX - 120, LOGICAL_HEIGHT * 0.72);
+      grad.addColorStop(0, rayColor);
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(topX - 28, 0);
+      ctx.lineTo(topX + 46, 0);
+      ctx.lineTo(topX - 40, LOGICAL_HEIGHT * 0.72);
+      ctx.lineTo(topX - 170, LOGICAL_HEIGHT * 0.72);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 2) 전경 심도 보케 (out-of-focus)
+    for (let i = 0; i < this.bokehForeground.length; i += 1) {
+      const b = this.bokehForeground[i];
+      const grad = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.radius);
+      grad.addColorStop(0, b.color);
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.globalAlpha = b.alpha;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3) 은은한 상·하단 수묵 시네마틱 프레임 비네팅 (HUD·캐릭터 대비 향상)
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    const topV = ctx.createLinearGradient(0, 0, 0, 150);
+    topV.addColorStop(0, 'rgba(12, 10, 14, 0.42)');
+    topV.addColorStop(1, 'rgba(12, 10, 14, 0)');
+    ctx.fillStyle = topV;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, 150);
+
+    const botV = ctx.createLinearGradient(0, LOGICAL_HEIGHT - 165, 0, LOGICAL_HEIGHT);
+    botV.addColorStop(0, 'rgba(12, 10, 14, 0)');
+    botV.addColorStop(1, 'rgba(12, 10, 14, 0.44)');
+    ctx.fillStyle = botV;
+    ctx.fillRect(0, LOGICAL_HEIGHT - 165, LOGICAL_WIDTH, 165);
+
+    ctx.restore();
   }
 
   renderPetals(ctx) {
@@ -469,20 +574,18 @@ export class EffectsManager {
       ctx.globalAlpha = p.alpha;
       ctx.fillStyle = p.color;
       ctx.strokeStyle = p.stroke;
-      ctx.lineWidth = 0.9;
+      ctx.lineWidth = 0.85;
 
       if (this.season === 'summer') {
-        // 떠오르는 불티·햇살 마름모 입자
         ctx.beginPath();
         ctx.moveTo(0, -p.size);
-        ctx.lineTo(p.size * 0.65, 0);
+        ctx.lineTo(p.size * 0.6, 0);
         ctx.lineTo(0, p.size);
-        ctx.lineTo(-p.size * 0.65, 0);
+        ctx.lineTo(-p.size * 0.6, 0);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       } else if (this.season === 'autumn') {
-        // 3갈래 단풍잎 실루엣
         const s = p.size;
         ctx.beginPath();
         ctx.moveTo(0, -s);
@@ -497,10 +600,9 @@ export class EffectsManager {
         ctx.fill();
         ctx.stroke();
       } else if (this.season === 'winter') {
-        // 6각 눈꽃 결정
         const s = p.size;
         ctx.strokeStyle = p.stroke;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         for (let k = 0; k < 3; k += 1) {
           ctx.rotate(Math.PI / 3);
           ctx.beginPath();
@@ -510,10 +612,9 @@ export class EffectsManager {
         }
         ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.arc(0, 0, s * 0.34, 0, Math.PI * 2);
+        ctx.arc(0, 0, s * 0.32, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // 봄 벚꽃잎
         ctx.beginPath();
         ctx.ellipse(0, 0, p.size, p.size * 0.54, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -524,57 +625,75 @@ export class EffectsManager {
     ctx.restore();
   }
 
-  /**
-   * 오락실 타이틀 키비주얼 위 사계절 불티·꽃잎·눈송이 + 시네마틱 비네팅
-   */
   renderTitleAtmosphere(ctx, time) {
     ctx.save();
-    // 상·하단 시네마틱 비네팅 (로고와 '출전하기' 버튼 가독성 확보, 중앙 사자·까마귀는 투명 유지)
-    const topVig = ctx.createLinearGradient(0, 0, 0, 260);
-    topVig.addColorStop(0, 'rgba(22, 14, 18, 0.72)');
-    topVig.addColorStop(0.65, 'rgba(22, 14, 18, 0.24)');
-    topVig.addColorStop(1, 'rgba(22, 14, 18, 0)');
+    // 상·하단 시네마틱 먹빛 비네팅 (중앙 키비주얼 사자·까마귀는 투명하게 보존)
+    const topVig = ctx.createLinearGradient(0, 0, 0, 270);
+    topVig.addColorStop(0, 'rgba(10, 9, 12, 0.84)');
+    topVig.addColorStop(0.62, 'rgba(10, 9, 12, 0.34)');
+    topVig.addColorStop(1, 'rgba(10, 9, 12, 0)');
     ctx.fillStyle = topVig;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, 260);
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, 270);
 
-    const botVig = ctx.createLinearGradient(0, LOGICAL_HEIGHT - 220, 0, LOGICAL_HEIGHT);
-    botVig.addColorStop(0, 'rgba(20, 12, 14, 0)');
-    botVig.addColorStop(0.55, 'rgba(20, 12, 14, 0.36)');
-    botVig.addColorStop(1, 'rgba(20, 12, 14, 0.78)');
+    const botVig = ctx.createLinearGradient(0, LOGICAL_HEIGHT - 230, 0, LOGICAL_HEIGHT);
+    botVig.addColorStop(0, 'rgba(10, 9, 12, 0)');
+    botVig.addColorStop(0.55, 'rgba(10, 9, 12, 0.44)');
+    botVig.addColorStop(1, 'rgba(10, 9, 12, 0.86)');
     ctx.fillStyle = botVig;
-    ctx.fillRect(0, LOGICAL_HEIGHT - 220, LOGICAL_WIDTH, 220);
+    ctx.fillRect(0, LOGICAL_HEIGHT - 230, LOGICAL_WIDTH, 230);
 
-    // 떠다니는 금빛 불티 + 사계절 꽃잎/눈송이
-    for (let i = 0; i < 26; i += 1) {
+    // 대각선 빛내림 광선
+    ctx.globalCompositeOperation = 'lighter';
+    const ray = ctx.createLinearGradient(LOGICAL_WIDTH * 0.72, 0, LOGICAL_WIDTH * 0.2, LOGICAL_HEIGHT * 0.75);
+    ray.addColorStop(0, `rgba(255, 224, 146, ${0.12 + Math.sin(time * 0.8) * 0.04})`);
+    ray.addColorStop(1, 'rgba(255, 224, 146, 0)');
+    ctx.fillStyle = ray;
+    ctx.beginPath();
+    ctx.moveTo(LOGICAL_WIDTH * 0.55, 0);
+    ctx.lineTo(LOGICAL_WIDTH * 0.92, 0);
+    ctx.lineTo(LOGICAL_WIDTH * 0.38, LOGICAL_HEIGHT * 0.75);
+    ctx.lineTo(LOGICAL_WIDTH * 0.05, LOGICAL_HEIGHT * 0.75);
+    ctx.closePath();
+    ctx.fill();
+
+    // 떠다니는 금빛 불티·꽃잎·눈송이
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 24; i += 1) {
       const seed = i * 37.3;
-      const x = ((seed * 19 + time * (i % 2 === 0 ? 22 : -18)) % (LOGICAL_WIDTH + 40) + LOGICAL_WIDTH + 40) % (LOGICAL_WIDTH + 40) - 20;
-      const y = ((seed * 29 + time * (i % 3 === 0 ? -36 : 26)) % (LOGICAL_HEIGHT + 40) + LOGICAL_HEIGHT + 40) % (LOGICAL_HEIGHT + 40) - 20;
-      const alpha = 0.35 + 0.45 * Math.sin(time * 2.5 + seed);
+      const x =
+        (((seed * 19 + time * (i % 2 === 0 ? 18 : -16)) % (LOGICAL_WIDTH + 40)) + LOGICAL_WIDTH + 40) %
+          (LOGICAL_WIDTH + 40) -
+        20;
+      const y =
+        (((seed * 29 + time * (i % 3 === 0 ? -32 : 22)) % (LOGICAL_HEIGHT + 40)) + LOGICAL_HEIGHT + 40) %
+          (LOGICAL_HEIGHT + 40) -
+        20;
+      const alpha = 0.28 + 0.45 * Math.sin(time * 2.2 + seed);
 
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(time * 1.4 + seed);
-      ctx.globalAlpha = Math.max(0.15, alpha);
+      ctx.rotate(time * 1.2 + seed);
+      ctx.globalAlpha = Math.max(0.12, alpha);
 
       if (i % 4 === 0) {
-        ctx.fillStyle = '#ffe07d';
+        ctx.fillStyle = '#ffe082';
         ctx.beginPath();
-        ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+        ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
         ctx.fill();
       } else if (i % 4 === 1) {
         ctx.fillStyle = '#ffb8d4';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 5.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 4.8, 2.5, 0, 0, Math.PI * 2);
         ctx.fill();
       } else if (i % 4 === 2) {
         ctx.fillStyle = '#e86a24';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 5.6, 3.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 5.2, 2.8, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.fillStyle = '#d8f4ff';
         ctx.beginPath();
-        ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+        ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -582,35 +701,38 @@ export class EffectsManager {
     ctx.restore();
   }
 
-  /**
-   * 엔딩 일러스트 위 아침 햇살 먼지 & 흩날리는 벚꽃잎
-   */
   renderEndingAtmosphere(ctx, time) {
     ctx.save();
-    // 은은한 아침 햇살 광선 글로우
-    const sunGlow = ctx.createRadialGradient(130, 140, 10, 130, 140, 320);
-    sunGlow.addColorStop(0, `rgba(255, 245, 200, ${0.18 + Math.sin(time * 1.2) * 0.05})`);
-    sunGlow.addColorStop(1, 'rgba(255, 245, 200, 0)');
+    ctx.globalCompositeOperation = 'lighter';
+    const sunGlow = ctx.createRadialGradient(130, 140, 10, 130, 140, 340);
+    sunGlow.addColorStop(0, `rgba(255, 244, 198, ${0.22 + Math.sin(time * 1.1) * 0.05})`);
+    sunGlow.addColorStop(1, 'rgba(255, 244, 198, 0)');
     ctx.fillStyle = sunGlow;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    for (let i = 0; i < 22; i += 1) {
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 20; i += 1) {
       const seed = i * 41.7;
-      const x = ((seed * 23 - time * 16) % (LOGICAL_WIDTH + 30) + LOGICAL_WIDTH + 30) % (LOGICAL_WIDTH + 30) - 15;
-      const y = ((seed * 17 + time * 20) % (LOGICAL_HEIGHT + 30) + LOGICAL_HEIGHT + 30) % (LOGICAL_HEIGHT + 30) - 15;
+      const x =
+        (((seed * 23 - time * 15) % (LOGICAL_WIDTH + 30)) + LOGICAL_WIDTH + 30) % (LOGICAL_WIDTH + 30) -
+        15;
+      const y =
+        (((seed * 17 + time * 18) % (LOGICAL_HEIGHT + 30)) + LOGICAL_HEIGHT + 30) %
+          (LOGICAL_HEIGHT + 30) -
+        15;
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(time * 1.1 + seed);
-      ctx.globalAlpha = 0.42 + 0.3 * Math.sin(time * 2 + seed);
+      ctx.rotate(time * 1.0 + seed);
+      ctx.globalAlpha = 0.36 + 0.32 * Math.sin(time * 1.8 + seed);
       if (i % 2 === 0) {
         ctx.fillStyle = '#ffd1e3';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 5, 2.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 4.8, 2.6, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.fillStyle = '#fff3b8';
         ctx.beginPath();
-        ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
+        ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -623,47 +745,62 @@ export class EffectsManager {
     ctx.save();
     ctx.translate(x, y);
 
-    // 밝은 봄 배경에서도 흡수 반경이 선명하도록 은은한 먹금 바탕 링
-    const grad = ctx.createRadialGradient(0, 0, 14, 0, 0, r);
-    grad.addColorStop(0, 'rgba(255, 224, 120, 0.34)');
-    grad.addColorStop(0.65, 'rgba(232, 134, 34, 0.18)');
-    grad.addColorStop(1, 'rgba(160, 70, 18, 0.02)');
+    // 내부 HDR 황금 흡입장
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, r);
+    grad.addColorStop(0, 'rgba(255, 232, 138, 0.36)');
+    grad.addColorStop(0.65, 'rgba(240, 148, 42, 0.16)');
+    grad.addColorStop(1, 'rgba(240, 148, 42, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
-    // 외곽 대비 먹선 링 + 황금 점선 회전 링
-    ctx.strokeStyle = 'rgba(72, 34, 14, 0.52)';
-    ctx.lineWidth = 4.2;
+    // 얇고 정교한 금박 마법진 링
+    ctx.strokeStyle = 'rgba(20, 14, 12, 0.55)';
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
 
-    const spinSpeed = 3.4 + Math.min(stack, 10) * 0.35;
-    ctx.strokeStyle = '#ffdf70';
-    ctx.lineWidth = 2.6;
-    ctx.setLineDash([18, 12]);
-    ctx.lineDashOffset = -time * 105;
+    const spin = time * (2.6 + Math.min(stack, 10) * 0.25);
+    ctx.strokeStyle = '#f5dfa0';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([22, 10]);
+    ctx.lineDashOffset = -time * 115;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255, 248, 210, 0.88)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([10, 14]);
-    ctx.lineDashOffset = time * 130;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
-    ctx.stroke();
-
+    // 4방위 회전 다이아몬드 각인
     ctx.setLineDash([]);
-    for (let i = 0; i < 3; i += 1) {
-      const baseAngle = time * spinSpeed + (i * Math.PI * 2) / 3;
-      ctx.strokeStyle = 'rgba(242, 124, 32, 0.72)';
-      ctx.lineWidth = 2.6;
+    ctx.save();
+    ctx.rotate(spin);
+    ctx.fillStyle = '#ffe58f';
+    ctx.strokeStyle = '#24140a';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 4; i += 1) {
+      ctx.rotate(Math.PI / 2);
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.84, baseAngle, baseAngle + 0.85);
+      ctx.moveTo(0, -r - 4);
+      ctx.lineTo(4, -r);
+      ctx.lineTo(0, -r + 4);
+      ctx.lineTo(-4, -r);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 회전 에너지 아크 3줄
+    for (let i = 0; i < 3; i += 1) {
+      const baseAngle = spin * 1.4 + (i * Math.PI * 2) / 3;
+      ctx.strokeStyle = 'rgba(255, 206, 98, 0.72)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.74, baseAngle, baseAngle + 0.9);
       ctx.stroke();
     }
 
@@ -674,7 +811,6 @@ export class EffectsManager {
     if (this.comboCount <= 0 || this.comboHoldTimer <= 0) return;
 
     const popRatio = COMBO_CONFIG.popDurationSec > 0 ? this.comboPopTimer / COMBO_CONFIG.popDurationSec : 0;
-    // 탄성 팝업 스케일 (1.42 -> 1.0)
     const scale = 1 + (COMBO_CONFIG.popScale - 1) * popRatio * popRatio;
     const alpha = Math.min(1, this.comboHoldTimer / 0.35);
 
@@ -683,33 +819,35 @@ export class EffectsManager {
     drawComboBadgeShape(ctx, bx, by, this.comboCount, scale, alpha);
   }
 
-  renderBeamsAndEffects(ctx) {
-    // 충격파 링
+  renderBeamsAndEffects(ctx, time = 0) {
     ctx.save();
+
+    // 충격파 링
     for (let i = 0; i < this.shockwaves.length; i += 1) {
       const s = this.shockwaves[i];
       const alpha = Math.max(0, s.life / s.maxLife);
       ctx.save();
-      ctx.globalAlpha = alpha * 0.9;
-      ctx.strokeStyle = s.ink || '#3b1408';
-      ctx.lineWidth = 5 + alpha * 4;
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = s.ink || '#1a0e0a';
+      ctx.lineWidth = 4.5 + alpha * 3.5;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       ctx.stroke();
 
+      ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = 2.6 + alpha * 3;
+      ctx.lineWidth = 2.4 + alpha * 2.6;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 사자후 반사 광선
+    // 플라즈마 나선 사자후 광선
     for (let i = 0; i < this.beams.length; i += 1) {
       const b = this.beams[i];
       const ratio = Math.max(0, b.life / b.maxLife);
-      drawReflectBeamShape(ctx, b.x, b.startY, b.endY, b.width, b.tier, ratio);
+      drawReflectBeamShape(ctx, b.x, b.startY, b.endY, b.width, b.tier, ratio, time + b.seed);
     }
 
     // 까마귀 검은 깃털 추적 투사체
@@ -717,20 +855,20 @@ export class EffectsManager {
       const f = this.feathers[i];
       if (f.trail.length > 1) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(34, 20, 48, 0.55)';
-        ctx.lineWidth = 6;
         ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (let t = 0; t < f.trail.length; t += 1) {
-          const pt = f.trail[t];
-          if (t === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
-        }
-        ctx.stroke();
+        for (let t = 1; t < f.trail.length; t += 1) {
+          const r = t / f.trail.length;
+          ctx.strokeStyle = 'rgba(20, 14, 30, 0.58)';
+          ctx.lineWidth = 6 * r;
+          ctx.beginPath();
+          ctx.moveTo(f.trail[t - 1].x, f.trail[t - 1].y);
+          ctx.lineTo(f.trail[t].x, f.trail[t].y);
+          ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255, 209, 102, 0.8)';
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 214, 112, 0.85)';
+          ctx.lineWidth = 2 * r;
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -738,42 +876,52 @@ export class EffectsManager {
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.rotate(angle);
-      ctx.fillStyle = '#1b1129';
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = '#150d21';
+      ctx.strokeStyle = '#f2cc72';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(15, 0);
-      ctx.quadraticCurveTo(3, -7, -14, -2.5);
+      ctx.moveTo(16, 0);
+      ctx.quadraticCurveTo(3, -6.5, -14, -2);
       ctx.lineTo(-9, 0);
-      ctx.lineTo(-14, 2.5);
-      ctx.quadraticCurveTo(3, 7, 15, 0);
+      ctx.lineTo(-14, 2);
+      ctx.quadraticCurveTo(3, 6.5, 16, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
 
-    // 일반 파티클 (먹선 테두리 + 선명한 코어)
+    // 방향성 불꽃 스파크 & 입자
     for (let i = 0; i < this.particles.length; i += 1) {
       const p = this.particles[i];
       const alpha = Math.max(0, p.life / p.maxLife);
       const rad = p.size * (0.45 + alpha * 0.55);
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (p.outline) {
-        ctx.fillStyle = p.outline;
+      if (p.spark) {
+        const ang = Math.atan2(p.vy, p.vx);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, rad + 1.2, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, rad * 2.1, rad * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        if (p.outline) {
+          ctx.fillStyle = p.outline;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rad + 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     }
 
-    // 전투 콜아웃 텍스트
+    // 명조체 전투 콜아웃 텍스트
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < this.callouts.length; i += 1) {
@@ -781,16 +929,16 @@ export class EffectsManager {
       const alpha = Math.min(1, (c.life / c.maxLife) * 1.4);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = '900 19px "Pretendard", "Noto Sans KR", sans-serif';
-      ctx.lineWidth = 4.5;
-      ctx.strokeStyle = c.stroke || '#2b1810';
+      ctx.font = '700 18px "Noto Serif KR", "Batang", serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = c.stroke || '#180c08';
       ctx.strokeText(c.text, c.x, c.y);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, c.x, c.y);
       ctx.restore();
     }
 
-    // 사자후 / 합동기 순간 화면 섬광
+    // 순간 화면 섬광
     if (this.flashTimer > 0 && this.flashAlpha > 0) {
       const ratio = this.flashDuration > 0 ? this.flashTimer / this.flashDuration : 0;
       ctx.save();
@@ -811,7 +959,6 @@ export class EffectsManager {
       ctx.restore();
     }
 
-    // '까마귀사자 합동기!' 교차 참격 및 한지 붓글씨 배너
     if (this.ultimateTimer > 0) {
       const progress = 1 - this.ultimateTimer / this.ultimateDuration;
       drawUltimateOverlay(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT, progress, this.ultimateTarget);
@@ -821,8 +968,11 @@ export class EffectsManager {
   }
 }
 
+/**
+ * 시네마틱 애니메이션 컷인: '까마귀사자 합동기'
+ */
 export function drawUltimateOverlay(ctx, width, height, progress = 0.3, target = null) {
-  const alpha = progress < 0.15 ? progress / 0.15 : progress > 0.75 ? (1 - progress) / 0.25 : 1;
+  const alpha = progress < 0.14 ? progress / 0.14 : progress > 0.76 ? (1 - progress) / 0.24 : 1;
   const cx = width * 0.5;
   const cy = height * 0.44;
   const tx = target ? target.x : cx;
@@ -831,85 +981,100 @@ export function drawUltimateOverlay(ctx, width, height, progress = 0.3, target =
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
-  // 사자(황금) & 까마귀(청흑) 교차 참격 아크
-  const slashAlpha = Math.max(0, 1 - progress * 1.4);
+  // 순간 수묵 화면 암전 (참격과 금박 글씨 극대화)
+  ctx.fillStyle = `rgba(10, 9, 14, ${0.36 * (1 - progress * 0.55)})`;
+  ctx.fillRect(0, 0, width, height);
+
+  // 사자(황금) & 까마귀(빙청) 교차 초승달 참격
+  const slashAlpha = Math.max(0, 1 - progress * 1.35);
   if (slashAlpha > 0) {
     ctx.save();
     ctx.globalAlpha = slashAlpha;
 
-    // 황금 사자 참격선
-    ctx.strokeStyle = '#3b1506';
-    ctx.lineWidth = 24;
+    // 1) 황금 사자 참격
+    ctx.strokeStyle = '#240c04';
+    ctx.lineWidth = 28;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(width * 0.1, height * 0.78);
-    ctx.quadraticCurveTo(width * 0.32, height * 0.45, tx + 42, ty - 24);
+    ctx.moveTo(width * 0.08, height * 0.8);
+    ctx.quadraticCurveTo(width * 0.34, height * 0.42, tx + 48, ty - 26);
     ctx.stroke();
 
-    ctx.strokeStyle = '#ffd452';
-    ctx.lineWidth = 14;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#ff9f2e';
+    ctx.lineWidth = 18;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fff5cc';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // 2) 청흑 까마귀 참격
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = '#071429';
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.moveTo(width * 0.92, height * 0.8);
+    ctx.quadraticCurveTo(width * 0.66, height * 0.42, tx - 48, ty - 26);
+    ctx.stroke();
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#4ad4ff';
+    ctx.lineWidth = 16;
     ctx.stroke();
 
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     ctx.stroke();
-
-    // 청흑 까마귀 참격선
-    ctx.strokeStyle = '#0e1d36';
-    ctx.lineWidth = 22;
-    ctx.beginPath();
-    ctx.moveTo(width * 0.9, height * 0.78);
-    ctx.quadraticCurveTo(width * 0.68, height * 0.45, tx - 42, ty - 24);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#7ce8ff';
-    ctx.lineWidth = 12;
-    ctx.stroke();
-
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4;
-    ctx.stroke();
     ctx.restore();
   }
 
-  // 중앙 한지 붓글씨 배너: '까마귀사자 합동기!'
-  const bw = Math.min(width - 36, 360);
-  const bh = 64;
-  const scale = progress < 0.16 ? 1.18 - (progress / 0.16) * 0.18 : 1;
+  // 중앙 먹빛·금선 붓글씨 띠 (사선 장식선 + 다이아몬드 시그니처)
+  const bw = Math.min(width - 28, 380);
+  const bh = 62;
+  const scale = progress < 0.16 ? 1.12 - (progress / 0.16) * 0.12 : 1;
 
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
 
-  // 한지 두루마리 띠
-  ctx.fillStyle = 'rgba(250, 243, 228, 0.95)';
-  roundRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 14);
-  ctx.fill();
+  const barGrad = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
+  barGrad.addColorStop(0, 'rgba(14, 12, 16, 0)');
+  barGrad.addColorStop(0.14, 'rgba(14, 12, 16, 0.9)');
+  barGrad.addColorStop(0.86, 'rgba(14, 12, 16, 0.9)');
+  barGrad.addColorStop(1, 'rgba(14, 12, 16, 0)');
+  ctx.fillStyle = barGrad;
+  ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
 
-  ctx.lineWidth = 3.2;
-  ctx.strokeStyle = '#2b1e16';
-  ctx.stroke();
-
-  ctx.lineWidth = 1.8;
-  ctx.strokeStyle = '#d49a34';
-  roundRectPath(ctx, -bw / 2 + 4, -bh / 2 + 4, bw - 8, bh - 8, 10);
+  // 상·하 1px 금박 헤어라인
+  const lineGrad = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
+  lineGrad.addColorStop(0, 'rgba(230, 195, 115, 0)');
+  lineGrad.addColorStop(0.2, 'rgba(245, 223, 160, 0.95)');
+  lineGrad.addColorStop(0.8, 'rgba(245, 223, 160, 0.95)');
+  lineGrad.addColorStop(1, 'rgba(230, 195, 115, 0)');
+  ctx.strokeStyle = lineGrad;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-bw / 2, -bh / 2 + 2);
+  ctx.lineTo(bw / 2, -bh / 2 + 2);
+  ctx.moveTo(-bw / 2, bh / 2 - 2);
+  ctx.lineTo(bw / 2, bh / 2 - 2);
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 25px "Pretendard", "Noto Sans KR", serif';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#faf3e4';
-  ctx.strokeText('까마귀사자 합동기!', 0, 1);
-  ctx.fillStyle = '#23130c';
-  ctx.fillText('까마귀사자 합동기!', 0, 1);
-  ctx.restore();
+  ctx.font = '700 24px "Noto Serif KR", "Batang", serif';
+  ctx.fillStyle = '#f8e6b5';
+  ctx.fillText('까마귀사자 합동기', 0, 1);
 
+  ctx.restore();
   ctx.restore();
 }
 
+/**
+ * 둥근 박스 없이 공중에 또렷이 뜨는 수묵·금박 콤보 숫자 + 주홍 낙관 점
+ */
 export function drawComboBadgeShape(ctx, x, y, count, scale = 1, alpha = 1) {
-  const label = `×${count}`;
   const isHigh = count >= 8;
   const isMid = count >= 4;
 
@@ -918,89 +1083,117 @@ export function drawComboBadgeShape(ctx, x, y, count, scale = 1, alpha = 1) {
   ctx.scale(scale, scale);
   ctx.globalAlpha = alpha;
 
-  const w = count >= 10 ? 74 : 62;
-  const h = 34;
-  const r = 17;
-
-  // 그림자
-  ctx.fillStyle = 'rgba(43, 30, 22, 0.28)';
-  roundRectPath(ctx, -w / 2 + 2, -h / 2 + 3, w, h, r);
+  // 은은한 먹빛 배면 후광 (박스 없이 글자만 선명히 띄움)
+  const halo = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+  halo.addColorStop(0, 'rgba(14, 12, 16, 0.62)');
+  halo.addColorStop(1, 'rgba(14, 12, 16, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, 34, 0, Math.PI * 2);
   ctx.fill();
 
-  // 한지 크림 바탕
-  ctx.fillStyle = isHigh ? '#fff2cc' : '#faf3e4';
-  roundRectPath(ctx, -w / 2, -h / 2, w, h, r);
+  // 작은 주홍 낙관 마름모
+  ctx.fillStyle = isHigh ? '#e0314b' : '#c8963e';
+  ctx.beginPath();
+  ctx.moveTo(-22, -4);
+  ctx.lineTo(-18, 0);
+  ctx.lineTo(-22, 4);
+  ctx.lineTo(-26, 0);
+  ctx.closePath();
   ctx.fill();
 
-  // 외곽 먹선 + 안쪽 금테
-  ctx.lineWidth = 2.6;
-  ctx.strokeStyle = '#2b1e16';
-  ctx.stroke();
-
-  ctx.lineWidth = 1.4;
-  ctx.strokeStyle = isHigh ? '#d9480f' : '#c8963e';
-  roundRectPath(ctx, -w / 2 + 3, -h / 2 + 3, w - 6, h - 6, r - 3);
-  ctx.stroke();
-
-  // ×N 텍스트
-  ctx.font = '900 19px "Pretendard", "Noto Sans KR", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = isHigh ? '#c92a2a' : isMid ? '#b8500a' : '#2b1e16';
-  ctx.fillText(label, 0, 1);
+  ctx.font = '700 23px "Noto Serif KR", "Batang", serif';
+  ctx.lineWidth = 4.2;
+  ctx.strokeStyle = '#120d0c';
+  ctx.strokeText(`×${count}`, 4, 0);
+  ctx.fillStyle = isHigh ? '#ffdf85' : isMid ? '#f5cf78' : '#faf2df';
+  ctx.fillText(`×${count}`, 4, 0);
 
   ctx.restore();
 }
 
-function roundRectPath(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-export function drawReflectBeamShape(ctx, x, startY, endY, width, tier, ratio = 1) {
-  const curW = width * (0.4 + ratio * 0.6);
-  const height = Math.max(12, startY - endY);
+/**
+ * 플라즈마 나선 리본 + HDR Bloom 사자후 반사 광선 (직사각형 fillRect 대체)
+ */
+export function drawReflectBeamShape(ctx, x, startY, endY, width, tier, ratio = 1, time = 0) {
+  const curW = width * (0.42 + ratio * 0.58);
+  const height = Math.max(16, startY - endY);
+  const topW = curW * 0.72;
 
   ctx.save();
 
-  // 밝은 봄 배경에서도 강렬하게 꽂히도록 먹선 외곽 광선 테두리
-  ctx.globalAlpha = ratio * 0.72;
-  ctx.fillStyle = tier.inkEdge || '#3d1206';
-  ctx.fillRect(x - curW * 0.74 - 3, endY, curW * 1.48 + 6, height);
+  // 1) 부드러운 HDR 외곽 광륜 (가산 혼합)
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = ratio * 0.45;
+  const glowGrad = ctx.createLinearGradient(x - curW * 1.15, 0, x + curW * 1.15, 0);
+  glowGrad.addColorStop(0, 'rgba(255, 120, 30, 0)');
+  glowGrad.addColorStop(0.5, tier.colorOuter);
+  glowGrad.addColorStop(1, 'rgba(255, 120, 30, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.fillRect(x - curW * 1.15, endY, curW * 2.3, height);
+  ctx.restore();
 
-  // 외곽 주홍 화염 빔
-  ctx.globalAlpha = ratio * 0.88;
-  ctx.fillStyle = tier.colorOuter;
-  ctx.fillRect(x - curW * 0.68, endY, curW * 1.36, height);
+  // 2) 테이퍼드(발사구에서 넓고 위로 뻗는) 먹선 대비 + 3중 플라즈마 기둥
+  const drawTapered = (botHalf, topHalf, fill, alpha) => {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x - botHalf, startY);
+    ctx.lineTo(x - topHalf, endY);
+    ctx.lineTo(x + topHalf, endY);
+    ctx.lineTo(x + botHalf, startY);
+    ctx.closePath();
+    ctx.fill();
+  };
 
-  // 중간 황금 빔
-  ctx.globalAlpha = ratio * 0.96;
-  ctx.fillStyle = tier.colorMid;
-  ctx.fillRect(x - curW * 0.42, endY, curW * 0.84, height);
+  drawTapered(curW * 0.62 + 2.5, topW * 0.62 + 2.5, tier.inkEdge || '#260b04', ratio * 0.52);
+  drawTapered(curW * 0.56, topW * 0.56, tier.colorOuter, ratio * 0.85);
+  drawTapered(curW * 0.36, topW * 0.36, tier.colorMid, ratio * 0.96);
+  drawTapered(curW * 0.17, topW * 0.17, tier.colorCore, ratio);
 
-  // 백열 중심 코어 빔
-  ctx.globalAlpha = ratio;
-  ctx.fillStyle = tier.colorCore;
-  ctx.fillRect(x - curW * 0.2, endY, curW * 0.4, height);
+  // 3) 광선을 감싸고 치솟는 이중 나선 화염 리본
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = ratio * 0.85;
+  const segments = 16;
+  for (let helix = 0; helix < 2; helix += 1) {
+    const phaseOff = helix * Math.PI;
+    ctx.strokeStyle = helix === 0 ? '#fff6cc' : tier.colorMid;
+    ctx.lineWidth = Math.max(2, curW * 0.08);
+    ctx.beginPath();
+    for (let s = 0; s <= segments; s += 1) {
+      const f = s / segments;
+      const py = startY - f * height;
+      const amp = (curW * 0.48) * (1 - f * 0.25);
+      const px = x + Math.sin(f * Math.PI * 4.5 - time * 24 + phaseOff) * amp;
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
 
-  // 발사구 황금 섬광
-  const flareGrad = ctx.createRadialGradient(x, startY, 3, x, startY, curW * 0.95);
+  // 4) 발사구 & 착탄구 백열 에너지 코어 플레어
+  const flareGrad = ctx.createRadialGradient(x, startY, 2, x, startY, curW * 1.15);
   flareGrad.addColorStop(0, '#ffffff');
-  flareGrad.addColorStop(0.55, tier.colorMid);
+  flareGrad.addColorStop(0.42, tier.colorMid);
   flareGrad.addColorStop(1, 'rgba(242, 106, 27, 0)');
   ctx.fillStyle = flareGrad;
   ctx.beginPath();
-  ctx.arc(x, startY, curW * 0.95, 0, Math.PI * 2);
+  ctx.arc(x, startY, curW * 1.15, 0, Math.PI * 2);
   ctx.fill();
+
+  const hitFlare = ctx.createRadialGradient(x, endY + 12, 2, x, endY + 12, curW * 0.85);
+  hitFlare.addColorStop(0, '#ffffff');
+  hitFlare.addColorStop(0.5, tier.colorMid);
+  hitFlare.addColorStop(1, 'rgba(255, 160, 48, 0)');
+  ctx.fillStyle = hitFlare;
+  ctx.beginPath();
+  ctx.arc(x, endY + 12, curW * 0.85, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
   ctx.restore();
 }

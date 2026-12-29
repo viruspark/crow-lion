@@ -39,7 +39,6 @@ const ctx = canvas.getContext('2d');
 const titleOverlay = document.getElementById('titleOverlay');
 const titleHighScore = document.getElementById('titleHighScore');
 const titleSoundBtn = document.getElementById('titleSoundBtn');
-const titleSoundIcon = document.getElementById('titleSoundIcon');
 const titleSoundText = document.getElementById('titleSoundText');
 
 const hudTop = document.getElementById('hudTop');
@@ -53,7 +52,6 @@ const crowStatusLabel = document.getElementById('crowStatusLabel');
 const scoreValue = document.getElementById('scoreValue');
 const highScoreValue = document.getElementById('highScoreValue');
 const soundToggleBtn = document.getElementById('soundToggleBtn');
-const soundIcon = document.getElementById('soundIcon');
 const soundText = document.getElementById('soundText');
 const chargeCountLabel = document.getElementById('chargeCountLabel');
 const chargeFill = document.getElementById('chargeFill');
@@ -223,15 +221,13 @@ function updateHighScore(nextScore) {
 
 function syncSoundButtons() {
   const isOn = !sound.isMuted();
-  const icon = isOn ? '♪' : '✕';
   const label = isOn ? '음향 켬' : '음향 끔';
-  for (const [btn, ic, tx] of [
-    [soundToggleBtn, soundIcon, soundText],
-    [titleSoundBtn, titleSoundIcon, titleSoundText],
+  for (const [btn, tx] of [
+    [soundToggleBtn, soundText],
+    [titleSoundBtn, titleSoundText],
   ]) {
     if (!btn) continue;
     btn.setAttribute('aria-pressed', String(isOn));
-    if (ic) ic.textContent = icon;
     if (tx) tx.textContent = label;
   }
 }
@@ -413,7 +409,7 @@ function advanceDialogue() {
 function enterBattleBanner(stage) {
   const seasonKey = stage.palette?.seasonKey || 'spring';
   state.bannerTimer = 1.05;
-  stageBannerSub.textContent = '전투 개시!';
+  stageBannerSub.textContent = '전투 개시';
   stageBannerTitle.textContent = stage.bannerTitle;
   setScene(SCENE.BANNER);
   sound.startBgm(seasonKey);
@@ -853,6 +849,26 @@ function renderPlayerAndCrow(time) {
     effects.renderAbsorbVortex(ctx, p.x, p.y, p.absorbStack, time);
   }
 
+  // 캐릭터 바닥 접지 그림자 & 은은한 화염 기운 (배경과 자연스럽게 융화)
+  ctx.save();
+  const groundShadow = ctx.createRadialGradient(p.x, p.y + 42, 4, p.x, p.y + 42, 46);
+  groundShadow.addColorStop(0, 'rgba(12, 8, 10, 0.34)');
+  groundShadow.addColorStop(1, 'rgba(12, 8, 10, 0)');
+  ctx.fillStyle = groundShadow;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y + 42, 44, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalCompositeOperation = 'lighter';
+  const rim = ctx.createRadialGradient(p.x, p.y, 8, p.x, p.y, p.absorbing ? 76 : 58);
+  rim.addColorStop(0, p.absorbing ? 'rgba(255, 224, 128, 0.32)' : 'rgba(255, 186, 78, 0.14)');
+  rim.addColorStop(1, 'rgba(255, 186, 78, 0)');
+  ctx.fillStyle = rim;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.absorbing ? 76 : 58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   // 까마귀 2프레임 날갯짓 + 양력 바운스 + 스쿼시·스트레치 + 좌우 반전 + 기울기
   const flapSin = Math.sin(c.flapPhase * Math.PI * 2);
   const crowKey = flapSin >= 0 ? 'crowPartner' : 'crowPartnerFlap';
@@ -885,12 +901,12 @@ function renderPlayerAndCrow(time) {
     const dotRadius =
       PLAYER_CONFIG.coreDotRadiusMin +
       (PLAYER_CONFIG.coreDotRadiusMax - PLAYER_CONFIG.coreDotRadiusMin) * pulseT;
-    const dotAlpha = p.absorbing ? 0.78 : 0.46;
+    const dotAlpha = p.absorbing ? 0.8 : 0.48;
 
     ctx.save();
     ctx.globalAlpha = dotAlpha;
     ctx.fillStyle = '#ffe58f';
-    ctx.strokeStyle = 'rgba(72, 34, 14, 0.75)';
+    ctx.strokeStyle = 'rgba(20, 12, 8, 0.8)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(p.x, p.y, dotRadius, 0, Math.PI * 2);
@@ -927,7 +943,7 @@ function renderGame(time) {
   if (state.scene === SCENE.CLEAR) {
     const fade = Math.min(1, state.endingElapsed / 0.85);
     const zoom = 1.03 + Math.sin(time * 0.32) * 0.016;
-    ctx.fillStyle = '#1b1410';
+    ctx.fillStyle = '#0b0a0e';
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     ctx.save();
     ctx.globalAlpha = fade;
@@ -948,11 +964,34 @@ function renderGame(time) {
   ctx.translate(shake.x, shake.y);
 
   stage.renderBackground(ctx, time, { assets, player: state.player });
+
+  // 보스 배면 대기 광륜 (배경과 분리되어 입체감 강화)
+  if (stage.boss && stage.boss.hp > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bGlow = ctx.createRadialGradient(
+      stage.boss.x,
+      stage.boss.y,
+      16,
+      stage.boss.x,
+      stage.boss.y,
+      138
+    );
+    bGlow.addColorStop(0, 'rgba(255, 245, 220, 0.22)');
+    bGlow.addColorStop(1, 'rgba(255, 245, 220, 0)');
+    ctx.fillStyle = bGlow;
+    ctx.beginPath();
+    ctx.arc(stage.boss.x, stage.boss.y, 138, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   stage.renderBoss(ctx, assets, time);
   bullets.render(ctx, time);
   renderPlayerAndCrow(time);
-  effects.renderBeamsAndEffects(ctx);
+  effects.renderBeamsAndEffects(ctx, time);
   effects.renderPetals(ctx);
+  effects.renderAtmosphericLighting(ctx, time);
   ctx.restore();
 }
 
