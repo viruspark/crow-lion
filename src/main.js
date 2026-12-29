@@ -9,7 +9,7 @@ import {
   ULTIMATE_CONFIG,
   getReflectTier,
 } from './config.js';
-import { drawSprite, preloadAssets } from './assets/imageLoader.js';
+import { drawBackgroundCover, drawSprite, preloadAssets } from './assets/imageLoader.js';
 import { GameLoop } from './engine/gameLoop.js';
 import { InputManager } from './engine/input.js';
 import { BulletManager } from './engine/bullets.js';
@@ -21,9 +21,11 @@ import { SpringStage } from './stages/stage1_spring.js';
 import { SummerStage } from './stages/stage2_summer.js';
 import { AutumnStage } from './stages/stage3_autumn.js';
 import { WinterStage } from './stages/stage4_winter.js';
+import { ENDING_EPILOGUE, STAGE_DIALOGUES } from './story/dialogues.js';
 
 const SCENE = {
   TITLE: 'title',
+  DIALOGUE: 'dialogue',
   BANNER: 'banner',
   BATTLE: 'battle',
   STAGE_TRANSITION: 'stage_transition',
@@ -34,6 +36,12 @@ const SCENE = {
 // DOM 참조
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
+const titleOverlay = document.getElementById('titleOverlay');
+const titleHighScore = document.getElementById('titleHighScore');
+const titleSoundBtn = document.getElementById('titleSoundBtn');
+const titleSoundIcon = document.getElementById('titleSoundIcon');
+const titleSoundText = document.getElementById('titleSoundText');
+
 const hudTop = document.getElementById('hudTop');
 const hudBottom = document.getElementById('hudBottom');
 const seasonTag = document.getElementById('seasonTag');
@@ -53,29 +61,36 @@ const absorbButton = document.getElementById('absorbButton');
 const ultimateButton = document.getElementById('ultimateButton');
 const ultimateCountLabel = document.getElementById('ultimateCountLabel');
 
+const dialogueOverlay = document.getElementById('dialogueOverlay');
+const dialogueStageTag = document.getElementById('dialogueStageTag');
+const allyPortrait = document.getElementById('allyPortrait');
+const bossPortrait = document.getElementById('bossPortrait');
+const dialogueBox = document.getElementById('dialogueBox');
+const dialogueSpeaker = document.getElementById('dialogueSpeaker');
+const dialogueText = document.getElementById('dialogueText');
+const dialogueSkipBtn = document.getElementById('dialogueSkipBtn');
+
 const stageBanner = document.getElementById('stageBanner');
 const stageBannerSub = document.getElementById('stageBannerSub');
 const stageBannerTitle = document.getElementById('stageBannerTitle');
 
-const modalBackdrop = document.getElementById('modalBackdrop');
-const titleModal = document.getElementById('titleModal');
-const clearModal = document.getElementById('clearModal');
-const clearModalTitle = document.getElementById('clearModalTitle');
-const gameOverModal = document.getElementById('gameOverModal');
-
-const titleHighScore = document.getElementById('titleHighScore');
+const endingOverlay = document.getElementById('endingOverlay');
+const endingEpilogue = document.getElementById('endingEpilogue');
 const clearScoreValue = document.getElementById('clearScoreValue');
 const clearHighScoreValue = document.getElementById('clearHighScoreValue');
 const clearUltimateValue = document.getElementById('clearUltimateValue');
+const endingTitleBtn = document.getElementById('endingTitleBtn');
+
+const modalBackdrop = document.getElementById('modalBackdrop');
 const overScoreValue = document.getElementById('overScoreValue');
 const overHighScoreValue = document.getElementById('overHighScoreValue');
 
 const startBtn = document.getElementById('startBtn');
 const clearRetryBtn = document.getElementById('clearRetryBtn');
 const overRetryBtn = document.getElementById('overRetryBtn');
-const stageSelectChips = Array.from(document.querySelectorAll('[data-stage-index]'));
+const overTitleBtn = document.getElementById('overTitleBtn');
 
-// 게임 핵심 객체 (stageInterface.js 기반 1·2·3·4무대 등록)
+// 게임 핵심 객체 (stageInterface.js 기반 1·2·3·4무대 순차 캠페인)
 let assets = {};
 const stages = [
   validateStage(new SpringStage()),
@@ -87,19 +102,39 @@ const bullets = new BulletManager();
 const effects = new EffectsManager();
 const sound = new SoundEngine();
 
+function getUrlStartStageIndex() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = Number.parseInt(params.get('stage') || '', 10);
+    if (Number.isFinite(raw) && raw >= 1 && raw <= stages.length) {
+      return raw - 1;
+    }
+  } catch {
+    // 무시
+  }
+  return 0;
+}
+
 const state = {
   scene: SCENE.TITLE,
   stageIndex: 0,
-  selectedStartStage: 0,
   score: 0,
   highScore: loadHighScore(),
   ultimateLeft: ULTIMATE_CONFIG.maxUses,
   bannerTimer: 0,
   transitionTimer: 0,
+  endingElapsed: 0,
   suctionParticleAccum: 0,
   lastPatternName: '',
   player: createInitialPlayer(),
   crow: createInitialCrow(),
+  dialogue: {
+    lines: [],
+    lineIndex: 0,
+    charCount: 0,
+    charAccum: 0,
+    blipCounter: 0,
+  },
 };
 
 function currentStage() {
@@ -122,18 +157,34 @@ function createInitialCrow() {
   return {
     x: PLAYER_CONFIG.spawnX + CROW_CONFIG.offsetX,
     y: PLAYER_CONFIG.spawnY + CROW_CONFIG.offsetY,
+    vx: 0,
+    vy: 0,
+    orbitTime: 0,
+    flapPhase: 0,
+    facing: 1,
+    tilt: 0,
+    swoopTimer: 0,
+    swoopOriginX: PLAYER_CONFIG.spawnX,
+    swoopOriginY: PLAYER_CONFIG.spawnY,
+    swoopTargetX: LOGICAL_WIDTH * 0.5,
+    swoopTargetY: 220,
+    trailAccum: 0,
   };
 }
 
 function unlockAudioOnGesture() {
   sound.unlock();
-  syncSoundButton();
+  syncSoundButtons();
 }
 
 const input = new InputManager(canvas, absorbButton, {
   ultimateButton,
   onAbsorbStart: () => {
     unlockAudioOnGesture();
+    if (state.scene === SCENE.DIALOGUE) {
+      advanceDialogue();
+      return;
+    }
     if (state.scene !== SCENE.BATTLE) return;
     state.player.absorbing = true;
   },
@@ -170,20 +221,19 @@ function updateHighScore(nextScore) {
   }
 }
 
-function syncSoundButton() {
+function syncSoundButtons() {
   const isOn = !sound.isMuted();
-  soundToggleBtn.setAttribute('aria-pressed', String(isOn));
-  soundIcon.textContent = isOn ? '♪' : '✕';
-  soundText.textContent = isOn ? '음향 켬' : '음향 끔';
-}
-
-function syncStageSelectChips() {
-  stageSelectChips.forEach((chip) => {
-    const idx = Number.parseInt(chip.dataset.stageIndex || '0', 10);
-    const active = idx === state.selectedStartStage;
-    chip.classList.toggle('is-selected', active);
-    chip.setAttribute('aria-pressed', String(active));
-  });
+  const icon = isOn ? '♪' : '✕';
+  const label = isOn ? '음향 켬' : '음향 끔';
+  for (const [btn, ic, tx] of [
+    [soundToggleBtn, soundIcon, soundText],
+    [titleSoundBtn, titleSoundIcon, titleSoundText],
+  ]) {
+    if (!btn) continue;
+    btn.setAttribute('aria-pressed', String(isOn));
+    if (ic) ic.textContent = icon;
+    if (tx) tx.textContent = label;
+  }
 }
 
 function syncUltimateButton() {
@@ -214,7 +264,6 @@ function syncHud() {
   patternNameLabel.textContent = patternName;
   state.lastPatternName = patternName;
 
-  // 플레이어 하트
   heartsWrap.innerHTML = '';
   for (let i = 0; i < state.player.maxHp; i += 1) {
     const heart = document.createElement('span');
@@ -224,7 +273,6 @@ function syncHud() {
     heartsWrap.appendChild(heart);
   }
 
-  // 까마귀 동료 상태 표시
   const stack = state.player.absorbStack;
   const tier = getReflectTier(stack);
   if (tier) {
@@ -243,41 +291,41 @@ function syncHud() {
   chargeCountLabel.textContent = `${stack} / ${MAX_ABSORB_DISPLAY_STACK}`;
   chargeFill.style.width = `${Math.min(100, (clamped / MAX_ABSORB_DISPLAY_STACK) * 100)}%`;
 
-  syncSoundButton();
+  syncSoundButtons();
   syncUltimateButton();
 }
 
 function setScene(nextScene) {
   state.scene = nextScene;
 
-  const inBattleView =
+  titleOverlay.classList.toggle('is-hidden', nextScene !== SCENE.TITLE);
+  dialogueOverlay.classList.toggle('is-hidden', nextScene !== SCENE.DIALOGUE);
+  endingOverlay.classList.toggle('is-hidden', nextScene !== SCENE.CLEAR);
+
+  const inBattleHud =
     nextScene === SCENE.BANNER ||
     nextScene === SCENE.BATTLE ||
     nextScene === SCENE.STAGE_TRANSITION;
-  hudTop.classList.toggle('is-hidden', !inBattleView);
+  hudTop.classList.toggle('is-hidden', !inBattleHud);
   hudBottom.classList.toggle('is-hidden', nextScene !== SCENE.BATTLE);
   stageBanner.classList.toggle(
     'is-hidden',
     nextScene !== SCENE.BANNER && nextScene !== SCENE.STAGE_TRANSITION
   );
 
-  const showModal =
-    nextScene === SCENE.TITLE || nextScene === SCENE.CLEAR || nextScene === SCENE.GAMEOVER;
-  modalBackdrop.classList.toggle('is-hidden', !showModal);
-  titleModal.classList.toggle('is-hidden', nextScene !== SCENE.TITLE);
-  clearModal.classList.toggle('is-hidden', nextScene !== SCENE.CLEAR);
-  gameOverModal.classList.toggle('is-hidden', nextScene !== SCENE.GAMEOVER);
+  modalBackdrop.classList.toggle('is-hidden', nextScene !== SCENE.GAMEOVER);
 
-  if (nextScene === SCENE.CLEAR) {
+  if (nextScene === SCENE.TITLE) {
+    sound.stopBgm();
+  } else if (nextScene === SCENE.CLEAR) {
+    state.endingElapsed = 0;
     sound.stopBgm();
     sound.playVictoryFanfare();
     updateHighScore(state.score);
-    clearModalTitle.textContent = '사계절 평정!';
+    endingEpilogue.textContent = ENDING_EPILOGUE;
     clearScoreValue.textContent = state.score.toLocaleString('ko-KR');
     clearHighScoreValue.textContent = state.highScore.toLocaleString('ko-KR');
-    if (clearUltimateValue) {
-      clearUltimateValue.textContent = `${state.ultimateLeft}회`;
-    }
+    clearUltimateValue.textContent = `${state.ultimateLeft}회`;
   } else if (nextScene === SCENE.GAMEOVER) {
     sound.stopBgm();
     updateHighScore(state.score);
@@ -286,6 +334,89 @@ function setScene(nextScene) {
   }
 
   syncHud();
+}
+
+/* ==========================================
+   보스전 인트로 초상화 스토리 대화 컷신 제어
+   ========================================== */
+function startStageDialogue(stage) {
+  const script = STAGE_DIALOGUES[stage.id];
+  if (!script || !script.lines?.length) {
+    enterBattleBanner(stage);
+    return;
+  }
+
+  state.dialogue.lines = script.lines;
+  state.dialogue.lineIndex = 0;
+  state.dialogue.charCount = 0;
+  state.dialogue.charAccum = 0;
+  state.dialogue.blipCounter = 0;
+
+  dialogueStageTag.textContent = `제${stage.number}무대 · ${stage.seasonName} — ${stage.bossName}`;
+  bossPortrait.src = script.bossPortrait;
+  allyPortrait.src = './assets/images/lion_idle.png';
+
+  renderCurrentDialogueLine();
+  setScene(SCENE.DIALOGUE);
+}
+
+function renderCurrentDialogueLine() {
+  const line = state.dialogue.lines[state.dialogue.lineIndex];
+  if (!line) return;
+
+  dialogueSpeaker.textContent = line.speaker;
+  if (line.side === 'ally') {
+    allyPortrait.src = line.portrait;
+    allyPortrait.classList.add('is-speaking');
+    allyPortrait.classList.remove('is-dimmed');
+    bossPortrait.classList.remove('is-speaking');
+    bossPortrait.classList.add('is-dimmed');
+  } else {
+    bossPortrait.src = line.portrait;
+    bossPortrait.classList.add('is-speaking');
+    bossPortrait.classList.remove('is-dimmed');
+    allyPortrait.classList.remove('is-speaking');
+    allyPortrait.classList.add('is-dimmed');
+  }
+
+  dialogueText.textContent = line.text.slice(0, state.dialogue.charCount);
+}
+
+function advanceDialogue() {
+  if (state.scene !== SCENE.DIALOGUE) return;
+  const line = state.dialogue.lines[state.dialogue.lineIndex];
+  if (!line) {
+    enterBattleBanner(currentStage());
+    return;
+  }
+
+  // 타자기 출력 중이면 즉시 문장 완성
+  if (state.dialogue.charCount < line.text.length) {
+    state.dialogue.charCount = line.text.length;
+    dialogueText.textContent = line.text;
+    return;
+  }
+
+  // 다음 대사로 진행
+  state.dialogue.lineIndex += 1;
+  if (state.dialogue.lineIndex >= state.dialogue.lines.length) {
+    enterBattleBanner(currentStage());
+    return;
+  }
+
+  state.dialogue.charCount = 0;
+  state.dialogue.charAccum = 0;
+  state.dialogue.blipCounter = 0;
+  renderCurrentDialogueLine();
+}
+
+function enterBattleBanner(stage) {
+  const seasonKey = stage.palette?.seasonKey || 'spring';
+  state.bannerTimer = 1.05;
+  stageBannerSub.textContent = '전투 개시!';
+  stageBannerTitle.textContent = stage.bannerTitle;
+  setScene(SCENE.BANNER);
+  sound.startBgm(seasonKey);
 }
 
 function beginStage(stageIdx, { resetRun = false } = {}) {
@@ -312,15 +443,10 @@ function beginStage(stageIdx, { resetRun = false } = {}) {
     state.player.invulnerableTimer = 0;
   }
 
-  state.bannerTimer = 1.4;
-  stageBannerSub.textContent = stage.bannerSub || `${stage.seasonName}의 결계`;
-  stageBannerTitle.textContent = stage.bannerTitle;
-
-  setScene(SCENE.BANNER);
-  sound.startBgm(seasonKey);
+  startStageDialogue(stage);
 }
 
-function startNewRun(startIdx = state.selectedStartStage) {
+function startNewRun(startIdx = getUrlStartStageIndex()) {
   unlockAudioOnGesture();
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
@@ -328,10 +454,17 @@ function startNewRun(startIdx = state.selectedStartStage) {
   beginStage(startIdx, { resetRun: true });
 }
 
+function triggerCrowSwoop(targetX, targetY) {
+  const c = state.crow;
+  c.swoopTimer = CROW_CONFIG.swoopDurationSec;
+  c.swoopOriginX = c.x;
+  c.swoopOriginY = c.y;
+  c.swoopTargetX = targetX;
+  c.swoopTargetY = Math.min(c.y - 90, targetY + 64);
+}
+
 /**
  * 전체 런 3회 한정 궁극기: '까마귀사자 합동기'
- * - 화면 모든 적 탄막/예고선 소거 후 점수 보너스 전환
- * - 보스 집중 타격 + 무적 시간 + 히트스톱 + 금·청빛 섬광 및 한지 붓글씨 배너
  */
 function triggerUltimate() {
   if (state.scene !== SCENE.BATTLE || state.ultimateLeft <= 0) return;
@@ -342,7 +475,6 @@ function triggerUltimate() {
     ULTIMATE_CONFIG.invulnerableMs / 1000
   );
 
-  // 화면 내 모든 탄막을 소거해 점수 보너스로 전환
   const clearedCount = bullets.bullets.length;
   for (let i = 0; i < bullets.bullets.length; i += 1) {
     const b = bullets.bullets[i];
@@ -362,7 +494,8 @@ function triggerUltimate() {
     stage.applyDamage(ULTIMATE_CONFIG.bossDamage);
   }
 
-  // 합동기 연출 + 까마귀 추적 깃털 추가 지원
+  triggerCrowSwoop(targetX, targetY);
+
   effects.triggerUltimateEffect({
     playerX: state.player.x,
     playerY: state.player.y,
@@ -413,7 +546,9 @@ function fireLionRoarReflect() {
   });
   sound.playReflect(tier.id);
 
-  // 광선 경로 내 탄막 소거 보너스
+  // 까마귀 급강하 돌진(swoop dash) + 잔상 트레일
+  triggerCrowSwoop(boss ? boss.x : state.player.x, boss ? boss.y : 180);
+
   for (let i = bullets.bullets.length - 1; i >= 0; i -= 1) {
     const b = bullets.bullets[i];
     if (b.y <= state.player.y && b.y >= targetY && Math.abs(b.x - state.player.x) <= beamHalfHit + b.radius) {
@@ -454,15 +589,16 @@ function checkBossDefeated() {
   const boss = stage.boss;
   effects.spawnHitBurst(boss.x, boss.y, '#ffe066', '#4a1b08');
   effects.spawnHitBurst(boss.x, boss.y, '#f7a9c4', '#5c1f38');
-  effects.triggerScreenFlash(0.55, 0.28);
-  effects.addShake(16, 0.42);
+  effects.triggerScreenFlash(0.55, 0.3);
+  effects.addShake(16, 0.44);
+  gameLoop.triggerHitstop(95);
   bullets.clear();
 
   state.score += 1500 + state.player.hp * 250;
   updateHighScore(state.score);
   input.reset();
 
-  // 다음 무대가 있으면 승리 연출 + 하트 1칸 회복 후 자동 전환
+  // 다음 계절 무대가 있으면 격파 배너 + 하트 1칸 회복 후 다음 무대 대화 컷신으로 전환
   if (state.stageIndex < stages.length - 1) {
     sound.playVictoryFanfare();
     const healed = state.player.hp < state.player.maxHp;
@@ -472,14 +608,14 @@ function checkBossDefeated() {
     }
 
     const nextStage = stages[state.stageIndex + 1];
-    stageBannerSub.textContent = healed ? '무대 격파 · 체력 1칸 회복!' : '무대 격파!';
-    stageBannerTitle.textContent = `${stage.clearTitle} 다음: ${nextStage.seasonName} 무대`;
-    state.transitionTimer = 1.65;
+    stageBannerSub.textContent = healed ? `제${stage.number}무대 격파! · 체력 1칸 회복` : `제${stage.number}무대 격파!`;
+    stageBannerTitle.textContent = `다음 무대: ${nextStage.seasonName} — ${nextStage.bossName}`;
+    state.transitionTimer = 1.75;
     setScene(SCENE.STAGE_TRANSITION);
     return;
   }
 
-  // 3무대(가을)까지 모두 격파 시 최종 클리어 모달
+  // 4무대(겨울) 격파 시 한 장짜리 시네마틱 엔딩 화면
   setScene(SCENE.CLEAR);
 }
 
@@ -507,39 +643,125 @@ function handlePlayerHit() {
   }
 }
 
+/**
+ * 까마귀 유기적 8자 유영 + 스프링 관성 추적 + 좌우 반전/기울기 + 2프레임 날갯짓 + 급강하 돌진
+ */
 function updatePlayerAndCrow(dt) {
   const p = state.player;
   if (p.invulnerableTimer > 0) {
     p.invulnerableTimer = Math.max(0, p.invulnerableTimer - dt);
   }
 
-  const moveVec = input.getMoveVector();
-  const speed =
-    PLAYER_CONFIG.moveSpeed * (p.absorbing ? PLAYER_CONFIG.absorbMoveMultiplier : 1);
-  p.x += moveVec.x * speed * dt;
-  p.y += moveVec.y * speed * dt;
+  if (state.scene === SCENE.BATTLE || state.scene === SCENE.BANNER || state.scene === SCENE.STAGE_TRANSITION) {
+    const moveVec = input.getMoveVector();
+    const speed =
+      PLAYER_CONFIG.moveSpeed * (p.absorbing ? PLAYER_CONFIG.absorbMoveMultiplier : 1);
+    p.x += moveVec.x * speed * dt;
+    p.y += moveVec.y * speed * dt;
 
-  const { dx, dy } = input.consumeDragDelta();
-  p.x += dx;
-  p.y += dy;
+    const { dx, dy } = input.consumeDragDelta();
+    p.x += dx;
+    p.y += dy;
 
-  p.x = Math.max(
-    PLAYER_CONFIG.boundsPaddingX,
-    Math.min(LOGICAL_WIDTH - PLAYER_CONFIG.boundsPaddingX, p.x)
+    p.x = Math.max(
+      PLAYER_CONFIG.boundsPaddingX,
+      Math.min(LOGICAL_WIDTH - PLAYER_CONFIG.boundsPaddingX, p.x)
+    );
+    p.y = Math.max(PLAYER_CONFIG.boundsTopY, Math.min(PLAYER_CONFIG.boundsBottomY, p.y));
+  }
+
+  const c = state.crow;
+  c.orbitTime += dt;
+
+  // 급강하 돌진(swoop dash) 진행 중
+  if (c.swoopTimer > 0) {
+    c.swoopTimer = Math.max(0, c.swoopTimer - dt);
+    const progress = 1 - c.swoopTimer / CROW_CONFIG.swoopDurationSec;
+    // 전반 45%: 보스로 급강하 / 후반 55%: 우아하게 사자 곁으로 복귀
+    const arc = Math.sin(progress * Math.PI);
+    const sideArc = Math.sin(progress * Math.PI * 2) * 34;
+    const homeX = p.x + CROW_CONFIG.offsetX;
+    const homeY = p.y + CROW_CONFIG.offsetY;
+    const nextX = homeX + (c.swoopTargetX - homeX) * arc + sideArc;
+    const nextY = homeY + (c.swoopTargetY - homeY) * arc;
+    c.vx = (nextX - c.x) / Math.max(dt, 0.001);
+    c.vy = (nextY - c.y) / Math.max(dt, 0.001);
+    c.x = nextX;
+    c.y = nextY;
+
+    c.trailAccum += dt;
+    while (c.trailAccum >= 0.025) {
+      c.trailAccum -= 0.025;
+      effects.spawnCrowDashTrail(c.x, c.y);
+    }
+  } else {
+    // 평소: 유기적 8자 유영 / 흡수 중: 사자 바로 위에서 호버링하며 기운 응집
+    let targetX;
+    let targetY;
+    if (p.absorbing && state.scene === SCENE.BATTLE) {
+      targetX = p.x + Math.sin(c.orbitTime * 7.5) * 14;
+      targetY = p.y - 76 + Math.cos(c.orbitTime * 9.5) * 6;
+    } else {
+      targetX =
+        p.x +
+        CROW_CONFIG.offsetX +
+        Math.sin(c.orbitTime * 1.5) * CROW_CONFIG.orbitRadiusX;
+      targetY =
+        p.y +
+        CROW_CONFIG.offsetY +
+        Math.sin(c.orbitTime * 3.0) * CROW_CONFIG.orbitRadiusY;
+    }
+
+    // 스프링-댐퍼 관성 추적
+    const ax = (targetX - c.x) * CROW_CONFIG.springStiffness - c.vx * CROW_CONFIG.springDamping;
+    const ay = (targetY - c.y) * CROW_CONFIG.springStiffness - c.vy * CROW_CONFIG.springDamping;
+    c.vx += ax * dt;
+    c.vy += ay * dt;
+    c.x += c.vx * dt;
+    c.y += c.vy * dt;
+  }
+
+  // 이동 방향에 따른 좌우 반전 및 기체 기울기(banking tilt)
+  if (Math.abs(c.vx) > 22) {
+    c.facing = c.vx > 0 ? 1 : -1;
+  }
+  const desiredTilt = Math.max(
+    -CROW_CONFIG.maxTiltRad,
+    Math.min(CROW_CONFIG.maxTiltRad, c.vx * 0.0014)
   );
-  p.y = Math.max(PLAYER_CONFIG.boundsTopY, Math.min(PLAYER_CONFIG.boundsBottomY, p.y));
+  c.tilt += (desiredTilt - c.tilt) * Math.min(1, dt * 12);
 
-  const targetCrowX = p.x + CROW_CONFIG.offsetX;
-  const targetCrowY = p.y + CROW_CONFIG.offsetY;
-  const lerp = Math.min(1, dt * CROW_CONFIG.followLerp);
-  state.crow.x += (targetCrowX - state.crow.x) * lerp;
-  state.crow.y += (targetCrowY - state.crow.y) * lerp;
+  // 속도와 상태에 따른 동적 날갯짓 주파수 (평소 6.5Hz / 흡수·돌진 11.5Hz)
+  const speedNorm = Math.min(1, Math.hypot(c.vx, c.vy) / 360);
+  const flapHz =
+    p.absorbing || c.swoopTimer > 0
+      ? CROW_CONFIG.boostFlapHz
+      : CROW_CONFIG.idleFlapHz + speedNorm * 4.0;
+  c.flapPhase += dt * flapHz;
 
-  if (p.absorbing) {
+  if (p.absorbing && state.scene === SCENE.BATTLE) {
     state.suctionParticleAccum += dt;
     while (state.suctionParticleAccum >= 0.042) {
       state.suctionParticleAccum -= 0.042;
       effects.spawnAbsorbSuctionParticle(p.x, p.y);
+    }
+  }
+}
+
+function updateDialogueTypewriter(dt) {
+  const line = state.dialogue.lines[state.dialogue.lineIndex];
+  if (!line || state.dialogue.charCount >= line.text.length) return;
+
+  state.dialogue.charAccum += dt * 42;
+  const add = Math.floor(state.dialogue.charAccum);
+  if (add > 0) {
+    state.dialogue.charAccum -= add;
+    state.dialogue.charCount = Math.min(line.text.length, state.dialogue.charCount + add);
+    dialogueText.textContent = line.text.slice(0, state.dialogue.charCount);
+    state.dialogue.blipCounter += add;
+    if (state.dialogue.blipCounter >= 3) {
+      state.dialogue.blipCounter = 0;
+      sound.playDialogueBlip(line.role);
     }
   }
 }
@@ -558,6 +780,17 @@ function updateGame(dt, elapsed) {
       syncHud();
     },
   });
+
+  if (state.scene === SCENE.CLEAR) {
+    state.endingElapsed += dt;
+    return;
+  }
+
+  if (state.scene === SCENE.DIALOGUE) {
+    updatePlayerAndCrow(dt);
+    updateDialogueTypewriter(dt);
+    return;
+  }
 
   if (state.scene === SCENE.STAGE_TRANSITION) {
     updatePlayerAndCrow(dt);
@@ -614,14 +847,27 @@ function updateGame(dt, elapsed) {
 
 function renderPlayerAndCrow(time) {
   const p = state.player;
+  const c = state.crow;
 
   if (p.absorbing && state.scene === SCENE.BATTLE) {
     effects.renderAbsorbVortex(ctx, p.x, p.y, p.absorbStack, time);
   }
 
-  const crowBob = Math.sin(time * 5.2) * 4.5;
-  drawSprite(ctx, assets, 'crowPartner', state.crow.x, state.crow.y + crowBob, CROW_CONFIG.visualSize, time);
+  // 까마귀 2프레임 날갯짓 + 양력 바운스 + 스쿼시·스트레치 + 좌우 반전 + 기울기
+  const flapSin = Math.sin(c.flapPhase * Math.PI * 2);
+  const crowKey = flapSin >= 0 ? 'crowPartner' : 'crowPartnerFlap';
+  const liftY = -flapSin * 5.2;
+  const scaleX = c.facing * (1 - flapSin * 0.045);
+  const scaleY = 1 + flapSin * 0.065;
 
+  ctx.save();
+  ctx.translate(c.x, c.y + liftY);
+  ctx.rotate(c.tilt);
+  ctx.scale(scaleX, scaleY);
+  drawSprite(ctx, assets, crowKey, 0, 0, CROW_CONFIG.visualSize, time);
+  ctx.restore();
+
+  // 사자 렌더링 (피격 무적 점멸)
   let playerAlpha = 1;
   if (p.invulnerableTimer > 0) {
     const blinkStep = Math.floor((p.invulnerableTimer * 1000) / PLAYER_CONFIG.blinkIntervalMs);
@@ -663,59 +909,98 @@ function renderGame(time) {
   const scaleY = canvas.height / LOGICAL_HEIGHT;
   ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
 
+  // 1) 오락실 풀블리드 타이틀 화면 (Ken Burns 호흡 줌 + 사계절 파티클)
+  if (state.scene === SCENE.TITLE) {
+    const zoom = 1.045 + Math.sin(time * 0.42) * 0.025;
+    const panX = Math.sin(time * 0.28) * 7;
+    const panY = Math.cos(time * 0.34) * 6;
+    drawBackgroundCover(ctx, assets, 'titleKeyart', LOGICAL_WIDTH, LOGICAL_HEIGHT, {
+      offsetX: panX,
+      offsetY: panY,
+      zoom,
+    });
+    effects.renderTitleAtmosphere(ctx, time);
+    return;
+  }
+
+  // 2) 한 장짜리 시네마틱 최종 엔딩 화면 (ending_scene.png + 아침 햇살 파티클)
+  if (state.scene === SCENE.CLEAR) {
+    const fade = Math.min(1, state.endingElapsed / 0.85);
+    const zoom = 1.03 + Math.sin(time * 0.32) * 0.016;
+    ctx.fillStyle = '#1b1410';
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    drawBackgroundCover(ctx, assets, 'endingScene', LOGICAL_WIDTH, LOGICAL_HEIGHT, {
+      offsetX: Math.sin(time * 0.22) * 5,
+      offsetY: 0,
+      zoom,
+    });
+    effects.renderEndingAtmosphere(ctx, time);
+    ctx.restore();
+    return;
+  }
+
+  // 3) 대화 컷신 / 배너 / 전투 / 전환 / 게임오버
   const stage = currentStage();
   const shake = effects.getShakeOffset();
   ctx.save();
   ctx.translate(shake.x, shake.y);
 
   stage.renderBackground(ctx, time, { assets, player: state.player });
-
-  if (state.scene !== SCENE.TITLE) {
-    stage.renderBoss(ctx, assets, time);
-    bullets.render(ctx, time);
-    renderPlayerAndCrow(time);
-    effects.renderBeamsAndEffects(ctx);
-  } else {
-    stage.renderBoss(ctx, assets, time);
-    renderPlayerAndCrow(time);
-  }
-
+  stage.renderBoss(ctx, assets, time);
+  bullets.render(ctx, time);
+  renderPlayerAndCrow(time);
+  effects.renderBeamsAndEffects(ctx);
   effects.renderPetals(ctx);
   ctx.restore();
 }
 
-// 타이틀 무대 선택 칩 (봄 / 여름 / 가을)
-stageSelectChips.forEach((chip) => {
-  chip.addEventListener('click', () => {
-    const idx = Number.parseInt(chip.dataset.stageIndex || '0', 10);
-    if (!Number.isFinite(idx) || idx < 0 || idx >= stages.length) return;
-    state.selectedStartStage = idx;
-    state.stageIndex = idx;
-    const stage = currentStage();
-    stage.reset();
-    effects.setSeason(stage.palette?.seasonKey || 'spring');
-    syncStageSelectChips();
-    syncHud();
-  });
-});
-
-// 버튼 및 사운드 토글 이벤트
-startBtn.addEventListener('click', () => startNewRun(state.selectedStartStage));
+// 버튼 이벤트 연결
+startBtn.addEventListener('click', () => startNewRun(getUrlStartStageIndex()));
 clearRetryBtn.addEventListener('click', () => startNewRun(0));
 overRetryBtn.addEventListener('click', () => startNewRun(state.stageIndex));
-soundToggleBtn.addEventListener('click', (e) => {
+endingTitleBtn.addEventListener('click', () => setScene(SCENE.TITLE));
+overTitleBtn.addEventListener('click', () => setScene(SCENE.TITLE));
+
+dialogueBox.addEventListener('click', () => {
+  unlockAudioOnGesture();
+  advanceDialogue();
+});
+dialogueSkipBtn.addEventListener('click', (e) => {
   e.stopPropagation();
-  sound.toggleMute();
-  syncSoundButton();
-  if (document.activeElement instanceof HTMLElement) {
-    document.activeElement.blur();
+  unlockAudioOnGesture();
+  enterBattleBanner(currentStage());
+});
+
+window.addEventListener('keydown', (e) => {
+  if (state.scene !== SCENE.DIALOGUE) return;
+  if (e.code === 'Enter') {
+    e.preventDefault();
+    unlockAudioOnGesture();
+    advanceDialogue();
+  } else if (e.code === 'Escape') {
+    e.preventDefault();
+    unlockAudioOnGesture();
+    enterBattleBanner(currentStage());
   }
 });
+
+for (const btn of [soundToggleBtn, titleSoundBtn]) {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sound.toggleMute();
+    syncSoundButtons();
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  });
+}
 
 window.addEventListener('pointerdown', unlockAudioOnGesture, { once: true });
 window.addEventListener('keydown', unlockAudioOnGesture, { once: true });
 
-// 테스트 및 검수용 상태 조회 훅
+// 검수용 상태 조회 훅
 window.__CROW_LION__ = {
   getState: () => {
     const stage = currentStage();
@@ -725,24 +1010,19 @@ window.__CROW_LION__ = {
       seasonName: stage.seasonName,
       score: state.score,
       highScore: state.highScore,
-      muted: sound.isMuted(),
-      audioTheme: sound.theme,
-      comboCount: effects.comboCount,
+      ultimateLeft: state.ultimateLeft,
+      crow: { ...state.crow },
       player: { ...state.player },
       boss: stage.boss ? { ...stage.boss } : null,
-      bulletCount: bullets.bullets.length,
-      telegraphCount: bullets.telegraphs.length,
     };
   },
   startNewRun,
-  setSceneForPreview: (sceneName) => setScene(sceneName),
 };
 
 async function init() {
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
-  syncStageSelectChips();
-  syncSoundButton();
+  syncSoundButtons();
   setScene(SCENE.TITLE);
   assets = await preloadAssets();
   gameLoop.start();

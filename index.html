@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <title>까마귀사자</title>
+    <title>까마귀사자 — 사계절 수호전</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23faf3e4' stroke='%23c8963e' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23e84a1b'/%3E%3C/svg%3E"
@@ -20,10 +20,42 @@
           id="gameCanvas"
           width="540"
           height="960"
-          aria-label="까마귀사자 전투 화면"
+          aria-label="까마귀사자 게임 화면"
         ></canvas>
 
-        <!-- 상단 한지·금테 HUD -->
+        <!-- 대작 오락실 풀블리드 타이틀 오버레이 (중앙 사자·까마귀 비가림) -->
+        <section class="title-overlay" id="titleOverlay" aria-label="메인 타이틀">
+          <div class="title-top-bar">
+            <div class="title-best-chip">
+              <span>최고기록</span>
+              <strong id="titleHighScore">0</strong>
+            </div>
+            <button
+              type="button"
+              class="sound-toggle"
+              id="titleSoundBtn"
+              aria-label="음향 켜기 또는 끄기"
+              aria-pressed="true"
+            >
+              <span class="sound-icon" id="titleSoundIcon" aria-hidden="true">♪</span>
+              <span class="sound-text" id="titleSoundText">음향 켬</span>
+            </button>
+          </div>
+
+          <div class="title-logo-group">
+            <h1 class="arcade-logo">까마귀사자</h1>
+            <p class="arcade-subtitle">사계절 수호전</p>
+          </div>
+
+          <div class="title-bottom-cta">
+            <button type="button" class="arcade-start-btn" id="startBtn">출전하기</button>
+            <p class="title-controls-hint">
+              이동: 방향키/드래그 · 흡수: 스페이스 · 합동기(3회): 엑스/쉬프트
+            </p>
+          </div>
+        </section>
+
+        <!-- 상단 한지·금테 전투 HUD -->
         <header class="hud-top is-hidden" id="hudTop" aria-live="polite">
           <div class="boss-card">
             <div class="boss-meta">
@@ -67,15 +99,50 @@
           </div>
         </header>
 
-        <!-- 무대 시작 배너 -->
+        <!-- 보스전 인트로 초상화 스토리 대화 컷신 -->
+        <section
+          class="dialogue-overlay is-hidden"
+          id="dialogueOverlay"
+          aria-label="보스전 스토리 대화"
+        >
+          <div class="dialogue-stage-tag" id="dialogueStageTag">제1무대 · 봄</div>
+
+          <div class="dialogue-portraits" aria-hidden="true">
+            <img
+              class="portrait portrait-ally"
+              id="allyPortrait"
+              src="./assets/images/crow_partner.png"
+              alt=""
+            />
+            <img
+              class="portrait portrait-boss"
+              id="bossPortrait"
+              src="./assets/images/boss_spring.png"
+              alt=""
+            />
+          </div>
+
+          <div class="dialogue-box" id="dialogueBox" role="button" tabindex="0">
+            <div class="dialogue-header">
+              <span class="dialogue-speaker" id="dialogueSpeaker">까마귀</span>
+              <button type="button" class="dialogue-skip-btn" id="dialogueSkipBtn">
+                건너뛰기
+              </button>
+            </div>
+            <p class="dialogue-text" id="dialogueText"></p>
+            <p class="dialogue-next-hint">클릭 · 탭 · 스페이스로 진행 ▸</p>
+          </div>
+        </section>
+
+        <!-- 무대 시작 / 격파 전환 배너 -->
         <div class="stage-banner is-hidden" id="stageBanner" role="status" aria-live="assertive">
-          <p class="stage-banner-sub" id="stageBannerSub">봄의 결계</p>
+          <p class="stage-banner-sub" id="stageBannerSub">전투 개시!</p>
           <h2 class="stage-banner-title" id="stageBannerTitle">
             제1무대 · 봄 — 꽃바람의 수호령
           </h2>
         </div>
 
-        <!-- 하단 사자후 게이지 + 범례 + '흡수 / 반사' 원형 버튼 -->
+        <!-- 하단 사자후 게이지 + 범례 + 합동기/흡수 버튼 -->
         <div class="hud-bottom is-hidden" id="hudBottom">
           <div class="charge-panel" aria-label="사자후 충전 및 탄막 범례">
             <div class="charge-header">
@@ -118,105 +185,45 @@
             </button>
           </div>
         </div>
+
+        <!-- 한 장짜리 시네마틱 최종 엔딩 오버레이 (ending_scene.png 위) -->
+        <section class="ending-overlay is-hidden" id="endingOverlay" aria-label="사계절 평정 엔딩">
+          <div class="ending-top-badge">사계절 평정 — 끝</div>
+
+          <div class="ending-bottom-panel">
+            <p class="ending-epilogue" id="endingEpilogue"></p>
+
+            <div class="ending-stats">
+              <div class="ending-stat">
+                <span>최종 점수</span>
+                <strong id="clearScoreValue">0</strong>
+              </div>
+              <div class="ending-stat">
+                <span>최고기록</span>
+                <strong id="clearHighScoreValue">0</strong>
+              </div>
+              <div class="ending-stat">
+                <span>남은 합동기</span>
+                <strong id="clearUltimateValue">3회</strong>
+              </div>
+            </div>
+
+            <div class="ending-actions">
+              <button type="button" class="secondary-btn" id="endingTitleBtn">타이틀로</button>
+              <button type="button" class="primary-btn" id="clearRetryBtn">다시 도전</button>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
 
-    <!-- 뷰포트 중앙 안전 영역 한지·금테 모달 -->
-    <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
-      <!-- 타이틀 모달 -->
-      <section class="modal-card" id="titleModal">
-        <p class="modal-eyebrow">탄막 흡수 · 반사 보스전</p>
-        <h1 class="modal-title">까마귀사자</h1>
-        <p class="modal-desc">
-          불꽃 구슬을 <strong>흡수</strong>해 힘을 모으고,<br />
-          손을 떼는 순간 <strong>사자후 반사 광선</strong>으로 반격하세요.
-        </p>
-
-        <div class="legend-grid">
-          <div class="legend-item">
-            <span class="legend-dot is-absorb" aria-hidden="true"></span>
-            <div>
-              <strong>불꽃 흡수</strong>
-              <span>연속 흡수 · 사자후 충전</span>
-            </div>
-          </div>
-          <div class="legend-item">
-            <span class="legend-dot is-dodge" aria-hidden="true"></span>
-            <div>
-              <strong>가시 회피</strong>
-              <span>흡수 불가 · 이동 회피</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="best-strip">
-          <span>최고기록</span>
-          <strong id="titleHighScore">0</strong>
-        </div>
-
-        <button type="button" class="primary-btn" id="startBtn">출전하기</button>
-
-        <div class="stage-picker" role="group" aria-label="시작 무대 선택">
-          <span class="stage-picker-label">무대</span>
-          <div class="stage-chip-row">
-            <button
-              type="button"
-              class="stage-chip is-selected"
-              data-stage-index="0"
-              aria-pressed="true"
-            >
-              봄
-            </button>
-            <button type="button" class="stage-chip" data-stage-index="1" aria-pressed="false">
-              여름
-            </button>
-            <button type="button" class="stage-chip" data-stage-index="2" aria-pressed="false">
-              가을
-            </button>
-            <button type="button" class="stage-chip" data-stage-index="3" aria-pressed="false">
-              겨울
-            </button>
-          </div>
-        </div>
-
-        <p class="controls-note">
-          이동: 방향키/드래그 · 흡수: 스페이스 · 합동기(3회): 엑스/쉬프트
-        </p>
-      </section>
-
-      <!-- 사계절 평정(최종 클리어) 모달 -->
-      <section class="modal-card is-hidden" id="clearModal">
-        <p class="modal-eyebrow is-jade">사계절 완주!</p>
-        <h2 class="modal-title" id="clearModalTitle">사계절 평정!</h2>
-        <p class="modal-desc">
-          봄·여름·가을·겨울의 모든 수호자를 정화하고<br />
-          사계절의 균형을 되찾았습니다.
-        </p>
-
-        <div class="result-stats is-triple">
-          <div class="stat-box">
-            <span>최종 점수</span>
-            <strong id="clearScoreValue">0</strong>
-          </div>
-          <div class="stat-box">
-            <span>최고기록</span>
-            <strong id="clearHighScoreValue">0</strong>
-          </div>
-          <div class="stat-box">
-            <span>남은 합동기</span>
-            <strong id="clearUltimateValue">3회</strong>
-          </div>
-        </div>
-
-        <button type="button" class="primary-btn" id="clearRetryBtn">다시 도전</button>
-      </section>
-
-      <!-- 도전 종료(게임오버) 모달 -->
-      <section class="modal-card is-hidden" id="gameOverModal">
+    <!-- 도전 종료(게임오버) 중앙 안전 영역 모달 -->
+    <div class="modal-backdrop is-hidden" id="modalBackdrop" role="dialog" aria-modal="true">
+      <section class="modal-card" id="gameOverModal">
         <p class="modal-eyebrow is-crimson">전투 불능</p>
         <h2 class="modal-title">도전 종료</h2>
         <p class="modal-desc">
-          흑자주 가시 파편은 피하고 벚꽃 불꽃 구슬을 흡수해 다시 맞서 보세요.
+          회피 탄막을 피해 불꽃 구슬을 흡수하고 다시 맞서 보세요.
         </p>
 
         <div class="result-stats">
@@ -230,7 +237,10 @@
           </div>
         </div>
 
-        <button type="button" class="primary-btn" id="overRetryBtn">다시 도전</button>
+        <div class="over-actions">
+          <button type="button" class="secondary-btn" id="overTitleBtn">타이틀로</button>
+          <button type="button" class="primary-btn" id="overRetryBtn">다시 도전</button>
+        </div>
       </section>
     </div>
 

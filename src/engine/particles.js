@@ -232,6 +232,23 @@ export class EffectsManager {
     }
   }
 
+  spawnCrowDashTrail(x, y) {
+    for (let i = 0; i < 2; i += 1) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 34,
+        vy: 30 + Math.random() * 45,
+        size: 3.5 + Math.random() * 3.2,
+        life: 0.26 + Math.random() * 0.14,
+        maxLife: 0.4,
+        color: i === 0 ? '#1b1129' : '#ffd166',
+        outline: i === 0 ? '#ffd166' : '#2b1810',
+        additive: false,
+      });
+    }
+  }
+
   spawnAbsorbSuctionParticle(playerX, playerY) {
     const a = Math.random() * Math.PI * 2;
     const r = PLAYER_CONFIG.absorbRadius * (0.85 + Math.random() * 0.25);
@@ -501,6 +518,100 @@ export class EffectsManager {
         ctx.ellipse(0, 0, p.size, p.size * 0.54, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * 오락실 타이틀 키비주얼 위 사계절 불티·꽃잎·눈송이 + 시네마틱 비네팅
+   */
+  renderTitleAtmosphere(ctx, time) {
+    ctx.save();
+    // 상·하단 시네마틱 비네팅 (로고와 '출전하기' 버튼 가독성 확보, 중앙 사자·까마귀는 투명 유지)
+    const topVig = ctx.createLinearGradient(0, 0, 0, 260);
+    topVig.addColorStop(0, 'rgba(22, 14, 18, 0.72)');
+    topVig.addColorStop(0.65, 'rgba(22, 14, 18, 0.24)');
+    topVig.addColorStop(1, 'rgba(22, 14, 18, 0)');
+    ctx.fillStyle = topVig;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, 260);
+
+    const botVig = ctx.createLinearGradient(0, LOGICAL_HEIGHT - 220, 0, LOGICAL_HEIGHT);
+    botVig.addColorStop(0, 'rgba(20, 12, 14, 0)');
+    botVig.addColorStop(0.55, 'rgba(20, 12, 14, 0.36)');
+    botVig.addColorStop(1, 'rgba(20, 12, 14, 0.78)');
+    ctx.fillStyle = botVig;
+    ctx.fillRect(0, LOGICAL_HEIGHT - 220, LOGICAL_WIDTH, 220);
+
+    // 떠다니는 금빛 불티 + 사계절 꽃잎/눈송이
+    for (let i = 0; i < 26; i += 1) {
+      const seed = i * 37.3;
+      const x = ((seed * 19 + time * (i % 2 === 0 ? 22 : -18)) % (LOGICAL_WIDTH + 40) + LOGICAL_WIDTH + 40) % (LOGICAL_WIDTH + 40) - 20;
+      const y = ((seed * 29 + time * (i % 3 === 0 ? -36 : 26)) % (LOGICAL_HEIGHT + 40) + LOGICAL_HEIGHT + 40) % (LOGICAL_HEIGHT + 40) - 20;
+      const alpha = 0.35 + 0.45 * Math.sin(time * 2.5 + seed);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(time * 1.4 + seed);
+      ctx.globalAlpha = Math.max(0.15, alpha);
+
+      if (i % 4 === 0) {
+        ctx.fillStyle = '#ffe07d';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (i % 4 === 1) {
+        ctx.fillStyle = '#ffb8d4';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (i % 4 === 2) {
+        ctx.fillStyle = '#e86a24';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.6, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#d8f4ff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * 엔딩 일러스트 위 아침 햇살 먼지 & 흩날리는 벚꽃잎
+   */
+  renderEndingAtmosphere(ctx, time) {
+    ctx.save();
+    // 은은한 아침 햇살 광선 글로우
+    const sunGlow = ctx.createRadialGradient(130, 140, 10, 130, 140, 320);
+    sunGlow.addColorStop(0, `rgba(255, 245, 200, ${0.18 + Math.sin(time * 1.2) * 0.05})`);
+    sunGlow.addColorStop(1, 'rgba(255, 245, 200, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    for (let i = 0; i < 22; i += 1) {
+      const seed = i * 41.7;
+      const x = ((seed * 23 - time * 16) % (LOGICAL_WIDTH + 30) + LOGICAL_WIDTH + 30) % (LOGICAL_WIDTH + 30) - 15;
+      const y = ((seed * 17 + time * 20) % (LOGICAL_HEIGHT + 30) + LOGICAL_HEIGHT + 30) % (LOGICAL_HEIGHT + 30) - 15;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(time * 1.1 + seed);
+      ctx.globalAlpha = 0.42 + 0.3 * Math.sin(time * 2 + seed);
+      if (i % 2 === 0) {
+        ctx.fillStyle = '#ffd1e3';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#fff3b8';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }

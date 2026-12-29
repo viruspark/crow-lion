@@ -476,4 +476,24 @@ export class SoundEngine {
       osc.stop(start + 0.78);
     });
   }
+
+  /**
+   * 보스전 인트로 대화 타자기 효과음
+   */
+  playDialogueBlip(role = 'lion') {
+    if (!this._canPlaySfx()) return;
+    const now = this.ctx.currentTime;
+    const baseFreq = role === 'crow' ? 680 : role === 'boss' ? 440 : 320;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = role === 'crow' ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(baseFreq + (Math.random() - 0.5) * 45, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.065, now + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.05);
+  }
 }

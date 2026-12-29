@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>까마귀사자 — 사계절 전체 에셋 및 합동기 검수</title>
+    <title>까마귀사자 — v2.0 전체 에셋 및 연출 검수</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23faf3e4' stroke='%23c8963e' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23e84a1b'/%3E%3C/svg%3E"
@@ -28,7 +28,7 @@
         padding: 20px 16px 40px;
       }
       .wrap {
-        max-width: 1060px;
+        max-width: 1080px;
         margin: 0 auto;
         display: flex;
         flex-direction: column;
@@ -43,7 +43,7 @@
       }
       h1 {
         margin: 0;
-        font-size: clamp(1.28rem, 1rem + 1.4vw, 1.72rem);
+        font-size: clamp(1.26rem, 1rem + 1.4vw, 1.72rem);
       }
       .section-title {
         margin: 6px 0 0;
@@ -75,6 +75,11 @@
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
         gap: 14px;
       }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+      }
       .card {
         background: var(--card);
         border: 1.5px solid var(--border);
@@ -102,6 +107,9 @@
         border: 1px solid rgba(43, 30, 22, 0.25);
         background: #f2e8d4;
       }
+      .keyart-canvas {
+        height: 300px;
+      }
       .vfx-canvas {
         height: 235px;
       }
@@ -110,9 +118,28 @@
   <body>
     <div class="wrap">
       <header>
-        <h1>까마귀사자 · 사계절 전체 에셋 및 합동기 검수</h1>
+        <h1>까마귀사자 · v2.0 키비주얼 · 까마귀 날갯짓 · 사계절 에셋 검수</h1>
         <a class="back-link" href="./index.html">게임으로 돌아가기</a>
       </header>
+
+      <h2 class="section-title">신규 키비주얼 · 엔딩 일러스트 · 까마귀 2프레임 날갯짓</h2>
+      <section class="grid-3">
+        <article class="card">
+          <h2>오락실 타이틀 키비주얼</h2>
+          <canvas id="cvTitleKeyart" class="keyart-canvas" width="270" height="300"></canvas>
+          <p id="stTitleKeyart">불러오는 중...</p>
+        </article>
+        <article class="card">
+          <h2>사계절 평정 최종 엔딩 일러스트</h2>
+          <canvas id="cvEndingScene" class="keyart-canvas" width="270" height="300"></canvas>
+          <p id="stEndingScene">불러오는 중...</p>
+        </article>
+        <article class="card">
+          <h2>까마귀 2프레임 날갯짓 애니메이션</h2>
+          <canvas id="cvCrowAnim" class="keyart-canvas" width="270" height="300"></canvas>
+          <p id="stCrowFlap">불러오는 중...</p>
+        </article>
+      </section>
 
       <h2 class="section-title">플레이어 · 동료 · 사계절 보스 스프라이트</h2>
       <section class="grid">
@@ -127,9 +154,14 @@
           <p id="stLionAbsorb">불러오는 중...</p>
         </article>
         <article class="card">
-          <h2>까마귀 동료</h2>
+          <h2>까마귀 · 날개 펼침(1프레임)</h2>
           <canvas id="cvCrow" width="240" height="200"></canvas>
           <p id="stCrow">불러오는 중...</p>
+        </article>
+        <article class="card">
+          <h2>까마귀 · 날개 내려침(2프레임)</h2>
+          <canvas id="cvCrowFlapStatic" width="240" height="200"></canvas>
+          <p id="stCrowFlapStatic">불러오는 중...</p>
         </article>
         <article class="card">
           <h2>1무대 봄 · 꽃바람의 수호령</h2>
@@ -211,7 +243,8 @@
       const spriteMap = [
         ['lionIdle', 'bgSpring', 'cvLionIdle', 'stLionIdle', 172],
         ['lionAbsorb', 'bgSpring', 'cvLionAbsorb', 'stLionAbsorb', 172],
-        ['crowPartner', 'bgSpring', 'cvCrow', 'stCrow', 146],
+        ['crowPartner', 'bgSpring', 'cvCrow', 'stCrow', 148],
+        ['crowPartnerFlap', 'bgSpring', 'cvCrowFlapStatic', 'stCrowFlapStatic', 148],
         ['bossSpring', 'bgSpring', 'cvBossSpring', 'stBossSpring', 188],
         ['bossSummer', 'bgSummer', 'cvBossSummer', 'stBossSummer', 188],
         ['bossAutumn', 'bgAutumn', 'cvBossAutumn', 'stBossAutumn', 188],
@@ -227,6 +260,8 @@
       }
 
       const bgStatus = [
+        ['titleKeyart', 'stTitleKeyart', '타이틀 키비주얼'],
+        ['endingScene', 'stEndingScene', '엔딩 일러스트'],
         ['bgSpring', 'stBgSpring', '봄 배경'],
         ['bgSummer', 'stBgSummer', '여름 배경'],
         ['bgAutumn', 'stBgAutumn', '가을 배경'],
@@ -240,6 +275,15 @@
           : `${label} 폴백 활성`;
       }
 
+      const flapEl = document.getElementById('stCrowFlap');
+      flapEl.textContent =
+        assets.crowPartner.ok && assets.crowPartnerFlap.ok
+          ? '2프레임 날갯짓 정상 활성 (6.5~11.5회/초)'
+          : '폴백 날갯짓 활성';
+
+      const cvTitle = document.getElementById('cvTitleKeyart').getContext('2d');
+      const cvEnding = document.getElementById('cvEndingScene').getContext('2d');
+      const cvCrowAnim = document.getElementById('cvCrowAnim').getContext('2d');
       const cvSpring = document.getElementById('cvBulletsSpring').getContext('2d');
       const cvSummer = document.getElementById('cvBulletsSummer').getContext('2d');
       const cvAutumn = document.getElementById('cvBulletsAutumn').getContext('2d');
@@ -250,15 +294,41 @@
       function loop(now) {
         const t = now / 1000;
 
-        for (const [key, bgKey, canvasId, , size] of spriteMap) {
+        // 신규 3종 미리보기
+        cvTitle.clearRect(0, 0, 270, 300);
+        drawBackgroundCover(cvTitle, assets, 'titleKeyart', 270, 300, {
+          zoom: 1.03 + Math.sin(t * 0.6) * 0.02,
+        });
+
+        cvEnding.clearRect(0, 0, 270, 300);
+        drawBackgroundCover(cvEnding, assets, 'endingScene', 270, 300, {
+          zoom: 1.03 + Math.sin(t * 0.5) * 0.015,
+        });
+
+        // 까마귀 2프레임 날갯짓 + 8자 유영 + 기울기 미리보기
+        cvCrowAnim.clearRect(0, 0, 270, 300);
+        drawBackgroundCover(cvCrowAnim, assets, 'bgSpring', 270, 300, { zoom: 1.05 });
+        const ox = Math.sin(t * 1.8) * 42;
+        const oy = Math.sin(t * 3.6) * 20;
+        const vx = Math.cos(t * 1.8) * 42;
+        const flapSin = Math.sin(t * 7 * Math.PI * 2);
+        const key = flapSin >= 0 ? 'crowPartner' : 'crowPartnerFlap';
+        cvCrowAnim.save();
+        cvCrowAnim.translate(135 + ox, 150 + oy - flapSin * 6);
+        cvCrowAnim.rotate(vx * 0.005);
+        cvCrowAnim.scale((vx >= 0 ? 1 : -1) * (1 - flapSin * 0.045), 1 + flapSin * 0.065);
+        drawSprite(cvCrowAnim, assets, key, 0, 0, 154, t);
+        cvCrowAnim.restore();
+
+        for (const [keyName, bgKey, canvasId, , size] of spriteMap) {
           const c = document.getElementById(canvasId);
           const ctx = c.getContext('2d');
           ctx.clearRect(0, 0, c.width, c.height);
           drawBackgroundCover(ctx, assets, bgKey, c.width, c.height, { zoom: 1.06 });
-          drawSprite(ctx, assets, key, c.width / 2, c.height / 2, size, t);
+          drawSprite(ctx, assets, keyName, c.width / 2, c.height / 2, size, t);
         }
 
-        // 봄
+        // 4계절 탄막
         cvSpring.clearRect(0, 0, 360, 235);
         drawBackgroundCover(cvSpring, assets, 'bgSpring', 360, 235, { zoom: 1.05 });
         for (let i = 0; i < 3; i += 1) {
@@ -266,7 +336,6 @@
           drawDodgeBullet(cvSpring, 260, 56 + i * 60, Math.PI / 2, 8, t + i * 0.6, 'spring');
         }
 
-        // 여름 + 예고선
         cvSummer.clearRect(0, 0, 360, 235);
         drawBackgroundCover(cvSummer, assets, 'bgSummer', 360, 235, { zoom: 1.05 });
         drawTelegraphLine(cvSummer, 215, 20, 315, 225, (t * 0.9) % 1, t);
@@ -276,7 +345,6 @@
           drawDodgeBullet(cvSummer, 265, 56 + i * 60, Math.PI / 2, 8, t + i * 0.6, 'summer');
         }
 
-        // 가을
         cvAutumn.clearRect(0, 0, 360, 235);
         drawBackgroundCover(cvAutumn, assets, 'bgAutumn', 360, 235, { zoom: 1.05 });
         for (let i = 0; i < 3; i += 1) {
@@ -284,7 +352,6 @@
           drawDodgeBullet(cvAutumn, 260, 56 + i * 60, Math.PI / 2, 8, t + i * 0.6, 'autumn');
         }
 
-        // 겨울 + 고드름 예고선
         cvWinter.clearRect(0, 0, 360, 235);
         drawBackgroundCover(cvWinter, assets, 'bgWinter', 360, 235, { zoom: 1.05 });
         drawTelegraphLine(cvWinter, 260, 16, 260, 225, (t * 0.9) % 1, t);
@@ -293,7 +360,6 @@
           drawDodgeBullet(cvWinter, 260, 56 + i * 60, Math.PI / 2, 8, t + i * 0.6, 'winter');
         }
 
-        // 사자후 광선 & 콤보 배지
         cvBeams.clearRect(0, 0, 440, 235);
         drawBackgroundCover(cvBeams, assets, 'bgSpring', 440, 235, { zoom: 1.05 });
         const pulse = 0.74 + Math.sin(t * 5) * 0.24;
@@ -304,7 +370,6 @@
           drawComboBadgeShape(cvBeams, xs[idx], 44, combos[idx], 1 + Math.sin(t * 4 + idx) * 0.06, 1);
         });
 
-        // 합동기 연출 미리보기
         cvUltimate.clearRect(0, 0, 440, 235);
         drawBackgroundCover(cvUltimate, assets, 'bgWinter', 440, 235, { zoom: 1.05 });
         drawSprite(cvUltimate, assets, 'bossWinter', 220, 74, 128, t);

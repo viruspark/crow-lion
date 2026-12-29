@@ -25,7 +25,7 @@ body {
   padding: 0;
   width: 100%;
   height: 100dvh;
-  background: radial-gradient(circle at 50% 15%, #efe3cc 0%, #cfc1ab 55%, #a89985 100%);
+  background: radial-gradient(circle at 50% 15%, #2e2420 0%, #1a1412 65%, #110d0c 100%);
   color: var(--ink-main);
   font-family:
     'Pretendard',
@@ -61,10 +61,10 @@ body {
   border-radius: 16px;
   overflow: hidden;
   box-shadow:
-    0 22px 54px rgba(43, 30, 22, 0.36),
+    0 22px 58px rgba(0, 0, 0, 0.62),
     0 0 0 2px var(--gold),
-    0 0 0 4px rgba(43, 30, 22, 0.22);
-  background: #f5ebd8;
+    0 0 0 4px rgba(43, 30, 22, 0.35);
+  background: #1f1714;
 }
 
 @media (max-width: 520px) {
@@ -81,7 +81,154 @@ body {
   touch-action: none;
 }
 
-/* 상단 한지·금테 HUD */
+/* ==========================================
+   1. 대작 오락실 풀블리드 타이틀 화면
+   ========================================== */
+.title-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    14px
+    max(18px, env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+  z-index: 12;
+}
+
+.title-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title-best-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(250, 243, 228, 0.9);
+  border: 1.5px solid var(--gold);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--ink-sub);
+}
+
+.title-best-chip strong {
+  color: #a8490b;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.title-logo-group {
+  margin-top: 6px;
+  margin-bottom: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.arcade-logo {
+  margin: 0;
+  font-family: 'Gungsuh', 'Batang', 'Noto Serif KR', 'Pretendard', serif;
+  font-size: clamp(2.4rem, 1.8rem + 3vw, 3.25rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.08;
+  background: linear-gradient(180deg, #fffbe2 0%, #ffd966 42%, #e6911e 78%, #9e470c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.6px #2a1408;
+  filter: drop-shadow(0 4px 0 #261208) drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65));
+}
+
+.arcade-subtitle {
+  margin: 0;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: rgba(34, 20, 14, 0.74);
+  border: 1.5px solid #e5b44e;
+  color: #fff2c6;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.title-bottom-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+@keyframes startPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 8px 26px rgba(242, 168, 43, 0.55),
+      0 0 0 2px #ffe899,
+      inset 0 2px 6px rgba(255, 255, 255, 0.7);
+  }
+  50% {
+    transform: scale(1.035);
+    box-shadow:
+      0 10px 34px rgba(255, 200, 72, 0.85),
+      0 0 0 3px #fff6cc,
+      inset 0 2px 10px rgba(255, 255, 255, 0.88);
+  }
+}
+
+.arcade-start-btn {
+  pointer-events: auto;
+  min-height: 54px;
+  width: min(82%, 272px);
+  padding: 13px 24px;
+  border-radius: 999px;
+  border: 2.5px solid #2b1408;
+  background: linear-gradient(135deg, #fff0a6 0%, #f5b233 52%, #df681b 100%);
+  color: #241006;
+  font-size: 1.22rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  animation: startPulse 2.1s ease-in-out infinite;
+  transition: filter 100ms ease;
+}
+
+.arcade-start-btn:hover {
+  filter: brightness(1.08);
+}
+
+.arcade-start-btn:active {
+  transform: scale(0.96);
+  animation: none;
+}
+
+.title-controls-hint {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20, 12, 10, 0.62);
+  color: #f7e9d0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ==========================================
+   2. 상단 한지·금테 전투 HUD
+   ========================================== */
 .hud-top {
   position: absolute;
   top: 0;
@@ -281,7 +428,139 @@ body {
   color: var(--ink-sub);
 }
 
-/* 무대 시작 배너 */
+/* ==========================================
+   3. 보스전 인트로 초상화 스토리 대화 컷신
+   ========================================== */
+.dialogue-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding:
+    max(14px, env(safe-area-inset-top, 0px))
+    12px
+    max(14px, env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(20, 14, 18, 0.28) 0%, rgba(20, 14, 18, 0.56) 100%);
+  z-index: 14;
+}
+
+.dialogue-stage-tag {
+  align-self: center;
+  margin-bottom: auto;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(250, 243, 228, 0.94);
+  border: 1.5px solid var(--gold);
+  color: var(--ink-main);
+  font-size: 0.82rem;
+  font-weight: 900;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.dialogue-portraits {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: -14px;
+  padding: 0 4px;
+  pointer-events: none;
+}
+
+.portrait {
+  width: min(47%, 200px);
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  transition: transform 180ms ease, filter 180ms ease, opacity 180ms ease;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+}
+
+.portrait.is-speaking {
+  transform: translateY(-6px) scale(1.06);
+  filter: brightness(1.05) drop-shadow(0 10px 22px rgba(255, 224, 125, 0.45));
+  opacity: 1;
+  z-index: 2;
+}
+
+.portrait.is-dimmed {
+  transform: translateY(4px) scale(0.92);
+  filter: brightness(0.55) saturate(0.75);
+  opacity: 0.88;
+  z-index: 1;
+}
+
+.dialogue-box {
+  position: relative;
+  z-index: 3;
+  padding: 13px 14px 11px;
+  border-radius: 16px;
+  background: rgba(251, 245, 233, 0.96);
+  border: 2px solid var(--gold);
+  box-shadow:
+    0 12px 32px rgba(24, 14, 10, 0.48),
+    inset 0 0 0 1.5px rgba(43, 30, 22, 0.18);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialogue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dialogue-speaker {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--ink-main);
+  color: #ffe799;
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+.dialogue-skip-btn {
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold);
+  background: var(--hanji-warm);
+  color: var(--ink-main);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dialogue-skip-btn:active {
+  transform: scale(0.95);
+}
+
+.dialogue-text {
+  margin: 0;
+  min-height: 3.1em;
+  font-size: 0.92rem;
+  line-height: 1.52;
+  font-weight: 700;
+  color: var(--ink-main);
+  text-wrap: pretty;
+}
+
+.dialogue-next-hint {
+  margin: 0;
+  text-align: right;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--gold-deep);
+}
+
+/* ==========================================
+   4. 무대 시작 / 격파 전환 배너
+   ========================================== */
 .stage-banner {
   position: absolute;
   left: 16px;
@@ -297,14 +576,14 @@ body {
     0 12px 32px rgba(43, 30, 22, 0.34),
     inset 0 0 0 1px rgba(43, 30, 22, 0.22);
   pointer-events: none;
-  z-index: 8;
+  z-index: 9;
 }
 
 .stage-banner-sub {
   margin: 0 0 5px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: var(--jade);
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: var(--crimson);
   letter-spacing: 0.08em;
 }
 
@@ -316,7 +595,9 @@ body {
   text-wrap: balance;
 }
 
-/* 하단 사자후 게이지 + 미니 범례 + 원형 '흡수 / 반사' 버튼 */
+/* ==========================================
+   5. 하단 사자후 게이지 + 미니 범례 + 합동기/흡수 버튼
+   ========================================== */
 .hud-bottom {
   position: absolute;
   left: 0;
@@ -544,7 +825,111 @@ body {
   }
 }
 
-/* 뷰포트 중앙 안전 영역 한지·금테 모달 */
+/* ==========================================
+   6. 한 장짜리 시네마틱 최종 엔딩 화면
+   ========================================== */
+@keyframes endingFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ending-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding:
+    max(14px, env(safe-area-inset-top, 0px))
+    14px
+    max(16px, env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(
+    180deg,
+    rgba(28, 20, 14, 0.28) 0%,
+    rgba(28, 20, 14, 0) 32%,
+    rgba(24, 16, 12, 0) 62%,
+    rgba(24, 16, 12, 0.84) 100%
+  );
+  animation: endingFadeIn 900ms ease-out forwards;
+  z-index: 15;
+}
+
+.ending-top-badge {
+  align-self: center;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(250, 243, 228, 0.92);
+  border: 1.5px solid var(--gold);
+  color: var(--ink-main);
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+.ending-bottom-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: rgba(34, 24, 18, 0.8);
+  border: 1.5px solid rgba(229, 180, 78, 0.72);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.ending-epilogue {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.54;
+  color: #faf0dc;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.ending-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.ending-stat {
+  padding: 7px 6px;
+  border-radius: 10px;
+  background: rgba(250, 243, 228, 0.12);
+  border: 1px solid rgba(229, 180, 78, 0.42);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ending-stat span {
+  font-size: 0.68rem;
+  color: #dfd0b8;
+  font-weight: 700;
+}
+
+.ending-stat strong {
+  font-size: 0.96rem;
+  color: #ffe28a;
+  font-variant-numeric: tabular-nums;
+}
+
+.ending-actions,
+.over-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 8px;
+}
+
+/* ==========================================
+   7. 도전 종료(게임오버) 모달 및 공통 버튼
+   ========================================== */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -585,10 +970,6 @@ body {
   letter-spacing: 0.06em;
 }
 
-.modal-eyebrow.is-jade {
-  color: var(--jade);
-}
-
 .modal-eyebrow.is-crimson {
   color: var(--crimson);
 }
@@ -609,88 +990,10 @@ body {
   text-wrap: pretty;
 }
 
-.modal-desc strong {
-  color: #b54d0c;
-}
-
-.legend-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  text-align: left;
-}
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 12px;
-  background: var(--hanji-warm);
-  border: 1px solid rgba(200, 150, 62, 0.55);
-}
-
-.legend-item strong {
-  display: block;
-  font-size: 0.76rem;
-  color: var(--ink-main);
-}
-
-.legend-item span {
-  display: block;
-  font-size: 0.67rem;
-  color: var(--ink-sub);
-}
-
-.legend-dot {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-}
-
-.legend-dot.is-absorb {
-  border-radius: 50%;
-  background: radial-gradient(circle, #fffbe0 25%, #ffbe3b 65%, #e84a1b 100%);
-  border: 2px solid #3b120b;
-}
-
-.legend-dot.is-dodge {
-  background: #2c103b;
-  border: 2px solid #ff2859;
-  transform: rotate(45deg) scale(0.84);
-}
-
-.best-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #fff5dd;
-  border: 1.5px solid var(--gold);
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.best-strip strong {
-  color: #a8490b;
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .result-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-
-.result-stats.is-triple {
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.result-stats.is-triple .stat-box strong {
-  font-size: 1.02rem;
 }
 
 .stat-box {
@@ -715,86 +1018,41 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.primary-btn {
-  min-height: 48px;
+.primary-btn,
+.secondary-btn {
+  min-height: 46px;
   width: 100%;
-  padding: 12px 18px;
-  border: 2px solid #2b1e16;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #ffe07d 0%, #f0a435 60%, #e06a24 100%);
-  color: #26140c;
-  font-size: 1.02rem;
+  padding: 11px 14px;
+  border-radius: 13px;
+  font-size: 0.96rem;
   font-weight: 900;
   cursor: pointer;
-  box-shadow:
-    0 8px 20px rgba(43, 30, 22, 0.24),
-    inset 0 1px 4px rgba(255, 255, 255, 0.65);
   transition: transform 95ms ease, filter 95ms ease;
 }
 
-.primary-btn:hover {
-  filter: brightness(1.05);
+.primary-btn {
+  border: 2px solid #2b1e16;
+  background: linear-gradient(135deg, #ffe07d 0%, #f0a435 60%, #e06a24 100%);
+  color: #26140c;
+  box-shadow:
+    0 6px 16px rgba(43, 30, 22, 0.24),
+    inset 0 1px 4px rgba(255, 255, 255, 0.65);
 }
 
-.primary-btn:active {
-  transform: scale(0.97);
-}
-
-.stage-picker {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: var(--hanji-warm);
-  border: 1px solid rgba(200, 150, 62, 0.55);
-}
-
-.stage-picker-label {
-  font-size: 0.74rem;
-  font-weight: 800;
-  color: var(--ink-sub);
-  white-space: nowrap;
-}
-
-.stage-chip-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.stage-chip {
-  min-height: 32px;
-  min-width: 48px;
-  padding: 4px 9px;
-  border-radius: 999px;
+.secondary-btn {
   border: 1.5px solid var(--gold);
   background: var(--hanji-solid);
   color: var(--ink-main);
-  font-size: 0.76rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background 90ms ease, transform 90ms ease, border-color 90ms ease;
 }
 
-.stage-chip.is-selected {
-  background: linear-gradient(135deg, #ffe28a 0%, #eca234 100%);
-  border-color: var(--ink-main);
-  color: #24120a;
-  box-shadow: 0 2px 8px rgba(43, 30, 22, 0.22);
+.primary-btn:hover,
+.secondary-btn:hover {
+  filter: brightness(1.05);
 }
 
-.stage-chip:active {
-  transform: scale(0.95);
-}
-
-.controls-note {
-  margin: 0;
-  font-size: 0.73rem;
-  line-height: 1.45;
-  color: var(--ink-sub);
-  text-wrap: pretty;
+.primary-btn:active,
+.secondary-btn:active {
+  transform: scale(0.97);
 }
 
 .is-hidden {

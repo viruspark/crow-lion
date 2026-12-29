@@ -125,7 +125,10 @@ export async function preloadAssets(paths = ASSET_PATHS) {
   const results = await Promise.all(
     entries.map(async ([key, src]) => [
       key,
-      await loadSingleImage(src, { skipBackgroundClean: key.startsWith('bg') }),
+      await loadSingleImage(src, {
+        skipBackgroundClean:
+          key.startsWith('bg') || key === 'titleKeyart' || key === 'endingScene',
+      }),
     ])
   );
   const assets = {};
@@ -228,23 +231,22 @@ export function drawFallbackSprite(ctx, key, x, y, size, time = 0) {
     ctx.arc(-r * 0.2, -r * 0.08, r * 0.1, 0, Math.PI * 2);
     ctx.arc(r * 0.2, -r * 0.08, r * 0.1, 0, Math.PI * 2);
     ctx.fill();
-  } else if (key === 'crowPartner') {
-    const flap = Math.sin(time * 12) * 0.18;
+  } else if (key === 'crowPartner' || key === 'crowPartnerFlap') {
+    const isDown = key === 'crowPartnerFlap';
+    const flap = isDown ? -0.45 : 0.25 + Math.sin(time * 12) * 0.12;
     ctx.fillStyle = '#1b1429';
     ctx.strokeStyle = '#ffd166';
     ctx.lineWidth = 2;
 
-    // 좌우 날개
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-r * 0.9, -r * (0.65 + flap), -r * 1.1, r * 0.15);
+    ctx.quadraticCurveTo(-r * 0.9, -r * (0.45 + flap), -r * 1.1, isDown ? r * 0.55 : r * 0.1);
     ctx.quadraticCurveTo(-r * 0.45, r * 0.25, 0, r * 0.12);
-    ctx.quadraticCurveTo(r * 0.45, r * 0.25, r * 1.1, r * 0.15);
-    ctx.quadraticCurveTo(r * 0.9, -r * (0.65 + flap), 0, 0);
+    ctx.quadraticCurveTo(r * 0.45, r * 0.25, r * 1.1, isDown ? r * 0.55 : r * 0.1);
+    ctx.quadraticCurveTo(r * 0.9, -r * (0.45 + flap), 0, 0);
     ctx.fill();
     ctx.stroke();
 
-    // 몸체
     ctx.beginPath();
     ctx.arc(0, -r * 0.06, r * 0.34, 0, Math.PI * 2);
     ctx.fillStyle = '#261b3a';

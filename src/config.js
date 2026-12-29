@@ -34,10 +34,18 @@ export const PLAYER_CONFIG = {
 };
 
 export const CROW_CONFIG = {
-  visualSize: 76, // Phase 1(54px) 대비 1.41배 확대
-  offsetX: -68,
-  offsetY: -44,
+  visualSize: 78,
+  offsetX: -66,
+  offsetY: -48,
+  orbitRadiusX: 34,
+  orbitRadiusY: 20,
   followLerp: 10,
+  springStiffness: 44,
+  springDamping: 8.6,
+  idleFlapHz: 6.5,
+  boostFlapHz: 11.5,
+  swoopDurationSec: 0.44,
+  maxTiltRad: 0.34,
   featherSpeed: 690,
   featherTurnRate: 10.5,
   featherRadius: 9,
@@ -256,6 +264,7 @@ export const ASSET_PATHS = {
   lionIdle: './assets/images/lion_idle.png',
   lionAbsorb: './assets/images/lion_absorb.png',
   crowPartner: './assets/images/crow_partner.png',
+  crowPartnerFlap: './assets/images/crow_partner_flap.png',
   bossSpring: './assets/images/boss_spring.png',
   bgSpring: './assets/images/bg_spring.png',
   bossSummer: './assets/images/boss_summer.png',
@@ -264,6 +273,8 @@ export const ASSET_PATHS = {
   bgAutumn: './assets/images/bg_autumn.png',
   bossWinter: './assets/images/boss_winter.png',
   bgWinter: './assets/images/bg_winter.png',
+  titleKeyart: './assets/images/title_keyart.png',
+  endingScene: './assets/images/ending_scene.png',
 };
 
 export const STORAGE_KEYS = {
