@@ -21,9 +21,29 @@ const PENTATONIC_HZ = [
   1318.51, // E6
 ];
 
-// 경쾌한 봄 테마 16스텝 멜로디 (인덱스 -1은 쉼표)
-const SPRING_MELODY = [5, 7, 8, 9, 8, 7, 5, 6, 7, 8, 10, 9, 8, 7, 6, 5];
-const SPRING_BASS = [0, -1, 3, -1, 4, -1, 3, -1, 0, -1, 2, -1, 3, -1, 4, -1];
+// 계절별 5음계(궁·상·각·치·우) 테마 BGM 패턴
+const SEASON_BGM = {
+  spring: {
+    stepMs: 240,
+    melody: [5, 7, 8, 9, 8, 7, 5, 6, 7, 8, 10, 9, 8, 7, 6, 5],
+    bass: [0, -1, 3, -1, 4, -1, 3, -1, 0, -1, 2, -1, 3, -1, 4, -1],
+    wave: 'triangle',
+  },
+  summer: {
+    // 경쾌하고 박진감 있는 빠른 템포
+    stepMs: 185,
+    melody: [5, 8, 10, 8, 9, 10, 11, 10, 8, 7, 8, 10, 12, 10, 9, 8],
+    bass: [0, 0, 3, -1, 4, 4, 3, -1, 0, 0, 2, -1, 3, 3, 4, -1],
+    wave: 'sawtooth',
+  },
+  autumn: {
+    // 서정적이면서도 긴장감 있는 검풍 리듬
+    stepMs: 220,
+    melody: [9, 8, 7, 5, 4, 7, 8, 9, 10, 9, 8, 6, 5, 7, 6, 4],
+    bass: [4, -1, 2, -1, 0, -1, 2, -1, 4, -1, 3, -1, 1, -1, 2, -1],
+    wave: 'triangle',
+  },
+};
 
 export class SoundEngine {
   constructor() {
@@ -36,12 +56,24 @@ export class SoundEngine {
     this.muted = loadSoundMuted();
     this.unlocked = false;
     this.bgmPlaying = false;
+    this.theme = 'spring';
     this._bgmTimer = null;
     this._stepIndex = 0;
   }
 
   isMuted() {
     return this.muted;
+  }
+
+  setTheme(season = 'spring') {
+    const next = SEASON_BGM[season] ? season : 'spring';
+    if (this.theme === next) return;
+    this.theme = next;
+    this._stepIndex = 0;
+    if (this.bgmPlaying && this.unlocked && !this.muted) {
+      this._stopBgmLoop();
+      this._startBgmLoop();
+    }
   }
 
   unlock() {
@@ -97,9 +129,11 @@ export class SoundEngine {
     return this.setMuted(!this.muted);
   }
 
-  startBgm() {
+  startBgm(season = null) {
+    if (season) this.theme = SEASON_BGM[season] ? season : 'spring';
     this.bgmPlaying = true;
     if (!this.unlocked || this.muted) return;
+    this._stopBgmLoop();
     this._startBgmLoop();
   }
 
@@ -110,14 +144,14 @@ export class SoundEngine {
 
   _startBgmLoop() {
     if (this._bgmTimer || !this.ctx) return;
-    const stepMs = 240; // 경쾌한 봄 리듬 (약 125 BPM 8분음표)
+    const cfg = SEASON_BGM[this.theme] || SEASON_BGM.spring;
     this._playBgmStep();
     this._bgmTimer = window.setInterval(() => {
       if (!this.bgmPlaying || this.muted || !this.ctx || this.ctx.state !== 'running') {
         return;
       }
       this._playBgmStep();
-    }, stepMs);
+    }, cfg.stepMs);
   }
 
   _stopBgmLoop() {
@@ -129,31 +163,36 @@ export class SoundEngine {
 
   _playBgmStep() {
     if (!this.ctx || !this.bgmGain) return;
+    const cfg = SEASON_BGM[this.theme] || SEASON_BGM.spring;
     const now = this.ctx.currentTime;
-    const idx = this._stepIndex % SPRING_MELODY.length;
+    const idx = this._stepIndex % cfg.melody.length;
     this._stepIndex += 1;
 
-    // 가야금/풍경 느낌의 맑은 5음계 멜로디
-    const melNote = SPRING_MELODY[idx];
+    const melNote = cfg.melody[idx];
     if (melNote >= 0) {
       const freq = PENTATONIC_HZ[melNote];
       const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
       const gain = this.ctx.createGain();
-      osc.type = 'triangle';
+      osc.type = cfg.wave;
       osc.frequency.setValueAtTime(freq, now);
 
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      filter.type = 'lowpass';
+      filter.frequency.value = this.theme === 'summer' ? 1850 : 2400;
 
-      osc.connect(gain);
+      const peak = this.theme === 'summer' ? 0.11 : 0.16;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+      osc.connect(filter);
+      filter.connect(gain);
       gain.connect(this.bgmGain);
       osc.start(now);
-      osc.stop(now + 0.3);
+      osc.stop(now + 0.26);
     }
 
-    // 은은한 저음 반주
-    const bassNote = SPRING_BASS[idx];
+    const bassNote = cfg.bass[idx];
     if (bassNote >= 0) {
       const freq = PENTATONIC_HZ[bassNote] * 0.5;
       const osc = this.ctx.createOscillator();
@@ -162,14 +201,34 @@ export class SoundEngine {
       osc.frequency.setValueAtTime(freq, now);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.18, now + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      gain.gain.linearRampToValueAtTime(this.theme === 'summer' ? 0.22 : 0.18, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
 
       osc.connect(gain);
       gain.connect(this.bgmGain);
       osc.start(now);
-      osc.stop(now + 0.45);
+      osc.stop(now + 0.38);
     }
+  }
+
+  /**
+   * 2무대 열선 예고선 경고음
+   */
+  playTelegraphWarning() {
+    if (!this._canPlaySfx()) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.08);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.11);
   }
 
   _canPlaySfx() {

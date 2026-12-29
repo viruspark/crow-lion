@@ -4,12 +4,12 @@ import {
   LOGICAL_WIDTH,
   LOGICAL_HEIGHT,
   PLAYER_CONFIG,
-  SPRING_PALETTE,
+  SEASON_PARTICLE_CONFIG,
 } from '../config.js';
 
 /**
  * 파티클, 흡수 소용돌이, 연속 흡수 콤보 배지(×N), 사자후 광선 & 섬광,
- * 까마귀 검은 깃털 추적 타격, 전경 벚꽃잎 낙화, 화면 흔들림 통합 이펙트 관리자
+ * 까마귀 검은 깃털 추적 타격, 계절별 전경 파티클(벚꽃/불티/단풍), 화면 흔들림 통합 이펙트 관리자
  */
 export class EffectsManager {
   constructor() {
@@ -19,6 +19,7 @@ export class EffectsManager {
     this.feathers = [];
     this.callouts = [];
     this.petals = [];
+    this.season = 'spring';
     this.shakeMagnitude = 0;
     this.shakeDuration = 0;
     this.shakeTimer = 0;
@@ -33,22 +34,41 @@ export class EffectsManager {
     this.comboPopTimer = 0;
     this.comboHoldTimer = 0;
 
-    this._initPetals();
+    this._initPetals('spring');
   }
 
-  _initPetals() {
+  setSeason(season = 'spring') {
+    if (this.season === season && this.petals.length > 0) return;
+    this.season = season;
+    this._initPetals(season);
+  }
+
+  _initPetals(season = 'spring') {
+    const cfg = SEASON_PARTICLE_CONFIG[season] || SEASON_PARTICLE_CONFIG.spring;
     this.petals = [];
-    for (let i = 0; i < 34; i += 1) {
+    for (let i = 0; i < cfg.count; i += 1) {
+      const isSummer = season === 'summer';
+      const isAutumn = season === 'autumn';
       this.petals.push({
         x: Math.random() * LOGICAL_WIDTH,
         y: Math.random() * LOGICAL_HEIGHT,
-        vx: -20 - Math.random() * 26,
-        vy: 30 + Math.random() * 38,
-        size: 5 + Math.random() * 6.5,
+        vx: isSummer
+          ? (Math.random() - 0.5) * 26
+          : isAutumn
+            ? -32 - Math.random() * 30
+            : -20 - Math.random() * 26,
+        vy: isSummer
+          ? -(34 + Math.random() * 46)
+          : isAutumn
+            ? 38 + Math.random() * 42
+            : 30 + Math.random() * 38,
+        size: isSummer ? 3.5 + Math.random() * 4 : isAutumn ? 6 + Math.random() * 6 : 5 + Math.random() * 6.5,
         rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 2.6,
+        rotSpeed: (Math.random() - 0.5) * (isAutumn ? 3.6 : 2.6),
         swayPhase: Math.random() * Math.PI * 2,
-        alpha: 0.42 + Math.random() * 0.42,
+        alpha: 0.45 + Math.random() * 0.45,
+        color: cfg.colors[i % cfg.colors.length],
+        stroke: cfg.stroke,
       });
     }
   }
@@ -270,19 +290,30 @@ export class EffectsManager {
       }
     }
 
-    // 전경 벚꽃잎 낙화
+    // 계절별 전경 파티클 (봄: 벚꽃잎 / 여름: 상승 불티·햇살 / 가을: 흩날리는 단풍잎)
+    const isSummer = this.season === 'summer';
     for (let i = 0; i < this.petals.length; i += 1) {
       const p = this.petals[i];
-      p.swayPhase += dt * 2.2;
-      p.x += (p.vx + Math.sin(p.swayPhase) * 20) * dt;
+      p.swayPhase += dt * (isSummer ? 3.2 : 2.2);
+      p.x += (p.vx + Math.sin(p.swayPhase) * (isSummer ? 14 : 22)) * dt;
       p.y += p.vy * dt;
       p.rot += p.rotSpeed * dt;
-      if (p.y > LOGICAL_HEIGHT + 16) {
-        p.y = -16;
-        p.x = Math.random() * LOGICAL_WIDTH;
-      }
-      if (p.x < -16) {
-        p.x = LOGICAL_WIDTH + 16;
+
+      if (isSummer) {
+        if (p.y < -16) {
+          p.y = LOGICAL_HEIGHT + 16;
+          p.x = Math.random() * LOGICAL_WIDTH;
+        }
+        if (p.x < -16) p.x = LOGICAL_WIDTH + 16;
+        if (p.x > LOGICAL_WIDTH + 16) p.x = -16;
+      } else {
+        if (p.y > LOGICAL_HEIGHT + 16) {
+          p.y = -16;
+          p.x = Math.random() * LOGICAL_WIDTH;
+        }
+        if (p.x < -16) {
+          p.x = LOGICAL_WIDTH + 16;
+        }
       }
     }
 
@@ -365,13 +396,42 @@ export class EffectsManager {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
       ctx.globalAlpha = p.alpha;
-      ctx.fillStyle = i % 3 === 0 ? SPRING_PALETTE.sakuraLight : SPRING_PALETTE.sakuraPink;
-      ctx.strokeStyle = 'rgba(138, 72, 92, 0.35)';
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = p.stroke;
       ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, p.size, p.size * 0.54, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+
+      if (this.season === 'summer') {
+        // 떠오르는 불티·햇살 마름모 입자
+        ctx.beginPath();
+        ctx.moveTo(0, -p.size);
+        ctx.lineTo(p.size * 0.65, 0);
+        ctx.lineTo(0, p.size);
+        ctx.lineTo(-p.size * 0.65, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (this.season === 'autumn') {
+        // 3갈래 단풍잎 실루엣
+        const s = p.size;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.35, -s * 0.3);
+        ctx.lineTo(s * 0.95, -s * 0.15);
+        ctx.lineTo(s * 0.35, s * 0.25);
+        ctx.lineTo(0, s * 0.78);
+        ctx.lineTo(-s * 0.35, s * 0.25);
+        ctx.lineTo(-s * 0.95, -s * 0.15);
+        ctx.lineTo(-s * 0.35, -s * 0.3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // 봄 벚꽃잎
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.54, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
     ctx.restore();

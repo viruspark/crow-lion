@@ -157,11 +157,21 @@ export function drawBackgroundCover(
     return true;
   }
 
-  // 배경 이미지 미로드 시 따뜻한 봄 수채화 폴백
+  // 배경 이미지 미로드 시 계절별 수채화 폴백
   const sky = ctx.createLinearGradient(0, 0, 0, targetH);
-  sky.addColorStop(0, '#fde6ea');
-  sky.addColorStop(0.48, '#fbf1dc');
-  sky.addColorStop(1, '#bfe3da');
+  if (key === 'bgSummer') {
+    sky.addColorStop(0, '#c8f0e9');
+    sky.addColorStop(0.5, '#f6e7c4');
+    sky.addColorStop(1, '#3caea3');
+  } else if (key === 'bgAutumn') {
+    sky.addColorStop(0, '#f7d5b8');
+    sky.addColorStop(0.5, '#e89d6b');
+    sky.addColorStop(1, '#6e342d');
+  } else {
+    sky.addColorStop(0, '#fde6ea');
+    sky.addColorStop(0.48, '#fbf1dc');
+    sky.addColorStop(1, '#bfe3da');
+  }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, targetW, targetH);
   return false;
@@ -271,6 +281,60 @@ export function drawFallbackSprite(ctx, key, x, y, size, time = 0) {
     coreGrad.addColorStop(1, '#8be0c4');
     ctx.fillStyle = coreGrad;
     ctx.fill();
+  } else if (key === 'bossSummer') {
+    // 여름 태양 광륜
+    ctx.save();
+    ctx.rotate(time * 0.8);
+    ctx.strokeStyle = '#ffca3a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i += 1) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.72);
+      ctx.lineTo(-r * 0.14, -r * 1.05);
+      ctx.lineTo(r * 0.14, -r * 1.05);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 === 0 ? '#f06c1f' : '#2bb3a8';
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const sunGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, r * 0.56);
+    sunGrad.addColorStop(0, '#fffbe0');
+    sunGrad.addColorStop(0.6, '#ff9f2e');
+    sunGrad.addColorStop(1, '#c93814');
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+    ctx.fillStyle = sunGrad;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#3b120b';
+    ctx.stroke();
+  } else if (key === 'bossAutumn') {
+    // 가을 검풍 초승달 & 단풍 무사 실루엣
+    ctx.save();
+    ctx.rotate(Math.sin(time * 2) * 0.12);
+    ctx.strokeStyle = '#ebb038';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.84, -Math.PI * 0.75, Math.PI * 0.75);
+    ctx.stroke();
+    ctx.restore();
+
+    const autGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, r * 0.52);
+    autGrad.addColorStop(0, '#ffe3b3');
+    autGrad.addColorStop(0.55, '#c9312b');
+    autGrad.addColorStop(1, '#3b1218');
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2);
+    ctx.fillStyle = autGrad;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#240b0e';
+    ctx.stroke();
   }
 
   ctx.restore();

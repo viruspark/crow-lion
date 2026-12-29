@@ -649,6 +649,55 @@ body {
   transform: scale(0.97);
 }
 
+.stage-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--hanji-warm);
+  border: 1px solid rgba(200, 150, 62, 0.55);
+}
+
+.stage-picker-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-sub);
+  white-space: nowrap;
+}
+
+.stage-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-chip {
+  min-height: 32px;
+  min-width: 52px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold);
+  background: var(--hanji-solid);
+  color: var(--ink-main);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 90ms ease, transform 90ms ease, border-color 90ms ease;
+}
+
+.stage-chip.is-selected {
+  background: linear-gradient(135deg, #ffe28a 0%, #eca234 100%);
+  border-color: var(--ink-main);
+  color: #24120a;
+  box-shadow: 0 2px 8px rgba(43, 30, 22, 0.22);
+}
+
+.stage-chip:active {
+  transform: scale(0.95);
+}
+
 .controls-note {
   margin: 0;
   font-size: 0.73rem;

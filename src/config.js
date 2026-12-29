@@ -152,13 +152,66 @@ export function getReflectTier(stack) {
 export const SAFE_GAP_MIN_PX = PLAYER_CONFIG.coreHitboxRadius * 2 * 2.5; // 40px
 
 export const SPRING_PALETTE = {
+  seasonKey: 'spring',
   hanjiBg: '#faf3e4',
   hanjiInk: '#2b1e16',
   goldLine: '#c8963e',
+  tagColor: '#2f8f7a',
   sakuraPink: '#f7a9c4',
   sakuraLight: '#ffe8f0',
   jadeMint: '#7cc7b2',
   crimsonAccent: '#d9264e',
+  hpGradient: 'linear-gradient(90deg, #d94862 0%, #f288a8 55%, #67c2aa 100%)',
+};
+
+export const SUMMER_PALETTE = {
+  seasonKey: 'summer',
+  hanjiBg: '#faf3e4',
+  hanjiInk: '#2b1e16',
+  goldLine: '#d68f24',
+  tagColor: '#0e857d',
+  tealAccent: '#1ea39a',
+  solarOrange: '#f06c1f',
+  solarGold: '#ffca3a',
+  crimsonAccent: '#d9264e',
+  hpGradient: 'linear-gradient(90deg, #e85d1a 0%, #ffb732 55%, #2bb3a8 100%)',
+};
+
+export const AUTUMN_PALETTE = {
+  seasonKey: 'autumn',
+  hanjiBg: '#faf3e4',
+  hanjiInk: '#2b1e16',
+  goldLine: '#b87624',
+  tagColor: '#b52b27',
+  mapleRed: '#c9312b',
+  sunsetAmber: '#df6f26',
+  autumnGold: '#eab038',
+  crimsonAccent: '#a81c2b',
+  hpGradient: 'linear-gradient(90deg, #9c1d24 0%, #d95326 55%, #ebb13d 100%)',
+};
+
+export const STAGE_BOSS_HP = {
+  spring: 1250,
+  summer: 1600,
+  autumn: 1950,
+};
+
+export const SEASON_PARTICLE_CONFIG = {
+  spring: {
+    count: 34,
+    colors: ['#f7a9c4', '#ffe8f0', '#f5b8ce'],
+    stroke: 'rgba(138, 72, 92, 0.35)',
+  },
+  summer: {
+    count: 36,
+    colors: ['#ffcf56', '#ff822e', '#98f5eb'],
+    stroke: 'rgba(92, 34, 10, 0.45)',
+  },
+  autumn: {
+    count: 36,
+    colors: ['#c9312b', '#e36424', '#ebb038'],
+    stroke: 'rgba(64, 20, 12, 0.48)',
+  },
 };
 
 export const ASSET_PATHS = {
@@ -167,6 +220,10 @@ export const ASSET_PATHS = {
   crowPartner: './assets/images/crow_partner.png',
   bossSpring: './assets/images/boss_spring.png',
   bgSpring: './assets/images/bg_spring.png',
+  bossSummer: './assets/images/boss_summer.png',
+  bgSummer: './assets/images/bg_summer.png',
+  bossAutumn: './assets/images/boss_autumn.png',
+  bgAutumn: './assets/images/bg_autumn.png',
 };
 
 export const STORAGE_KEYS = {

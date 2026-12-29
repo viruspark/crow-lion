@@ -69,7 +69,7 @@
 
         <!-- 무대 시작 배너 -->
         <div class="stage-banner is-hidden" id="stageBanner" role="status" aria-live="assertive">
-          <p class="stage-banner-sub">봄의 결계</p>
+          <p class="stage-banner-sub" id="stageBannerSub">봄의 결계</p>
           <h2 class="stage-banner-title" id="stageBannerTitle">
             제1무대 · 봄 — 꽃바람의 수호령
           </h2>
@@ -116,7 +116,7 @@
         <p class="modal-eyebrow">탄막 흡수 · 반사 보스전</p>
         <h1 class="modal-title">까마귀사자</h1>
         <p class="modal-desc">
-          벚꽃 불꽃 구슬을 <strong>흡수</strong>해 힘을 모으고,<br />
+          불꽃 구슬을 <strong>흡수</strong>해 힘을 모으고,<br />
           손을 떼는 순간 <strong>사자후 반사 광선</strong>으로 반격하세요.
         </p>
 
@@ -144,6 +144,26 @@
 
         <button type="button" class="primary-btn" id="startBtn">출전하기</button>
 
+        <div class="stage-picker" role="group" aria-label="시작 무대 선택">
+          <span class="stage-picker-label">무대 선택</span>
+          <div class="stage-chip-row">
+            <button
+              type="button"
+              class="stage-chip is-selected"
+              data-stage-index="0"
+              aria-pressed="true"
+            >
+              봄
+            </button>
+            <button type="button" class="stage-chip" data-stage-index="1" aria-pressed="false">
+              여름
+            </button>
+            <button type="button" class="stage-chip" data-stage-index="2" aria-pressed="false">
+              가을
+            </button>
+          </div>
+        </div>
+
         <p class="controls-note">
           이동: 방향키 또는 화면 드래그 · 흡수/반사: 스페이스바 또는 우측 버튼
         </p>
@@ -152,8 +172,11 @@
       <!-- 무대 격파(클리어) 모달 -->
       <section class="modal-card is-hidden" id="clearModal">
         <p class="modal-eyebrow is-jade">무대 격파!</p>
-        <h2 class="modal-title" id="clearModalTitle">1무대 격파!</h2>
-        <p class="modal-desc">꽃바람의 수호령을 정화하고 봄의 결계를 돌파했습니다.</p>
+        <h2 class="modal-title" id="clearModalTitle">가을 무대까지 격파!</h2>
+        <p class="modal-desc">
+          봄·여름·가을의 수호자들을 모두 돌파했습니다.<br />
+          <strong>다음 겨울 제4무대</strong>가 곧 열립니다.
+        </p>
 
         <div class="result-stats">
           <div class="stat-box">
