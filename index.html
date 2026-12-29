@@ -95,16 +95,28 @@
             </div>
           </div>
 
-          <button
-            type="button"
-            class="absorb-button"
-            id="absorbButton"
-            aria-label="흡수 및 반사"
-            aria-pressed="false"
-          >
-            <span class="absorb-button-main">흡수 / 반사</span>
-            <span class="absorb-button-sub">꾹 누르기</span>
-          </button>
+          <div class="action-pad">
+            <button
+              type="button"
+              class="ultimate-button"
+              id="ultimateButton"
+              aria-label="까마귀사자 합동기 잔여 3회"
+            >
+              <span class="ultimate-button-main">합동기</span>
+              <span class="ultimate-button-count" id="ultimateCountLabel">(3)</span>
+            </button>
+
+            <button
+              type="button"
+              class="absorb-button"
+              id="absorbButton"
+              aria-label="흡수 및 반사"
+              aria-pressed="false"
+            >
+              <span class="absorb-button-main">흡수 / 반사</span>
+              <span class="absorb-button-sub">꾹 누르기</span>
+            </button>
+          </div>
         </div>
       </div>
     </main>
@@ -145,7 +157,7 @@
         <button type="button" class="primary-btn" id="startBtn">출전하기</button>
 
         <div class="stage-picker" role="group" aria-label="시작 무대 선택">
-          <span class="stage-picker-label">무대 선택</span>
+          <span class="stage-picker-label">무대</span>
           <div class="stage-chip-row">
             <button
               type="button"
@@ -161,24 +173,27 @@
             <button type="button" class="stage-chip" data-stage-index="2" aria-pressed="false">
               가을
             </button>
+            <button type="button" class="stage-chip" data-stage-index="3" aria-pressed="false">
+              겨울
+            </button>
           </div>
         </div>
 
         <p class="controls-note">
-          이동: 방향키 또는 화면 드래그 · 흡수/반사: 스페이스바 또는 우측 버튼
+          이동: 방향키/드래그 · 흡수: 스페이스 · 합동기(3회): 엑스/쉬프트
         </p>
       </section>
 
-      <!-- 무대 격파(클리어) 모달 -->
+      <!-- 사계절 평정(최종 클리어) 모달 -->
       <section class="modal-card is-hidden" id="clearModal">
-        <p class="modal-eyebrow is-jade">무대 격파!</p>
-        <h2 class="modal-title" id="clearModalTitle">가을 무대까지 격파!</h2>
+        <p class="modal-eyebrow is-jade">사계절 완주!</p>
+        <h2 class="modal-title" id="clearModalTitle">사계절 평정!</h2>
         <p class="modal-desc">
-          봄·여름·가을의 수호자들을 모두 돌파했습니다.<br />
-          <strong>다음 겨울 제4무대</strong>가 곧 열립니다.
+          봄·여름·가을·겨울의 모든 수호자를 정화하고<br />
+          사계절의 균형을 되찾았습니다.
         </p>
 
-        <div class="result-stats">
+        <div class="result-stats is-triple">
           <div class="stat-box">
             <span>최종 점수</span>
             <strong id="clearScoreValue">0</strong>
@@ -186,6 +201,10 @@
           <div class="stat-box">
             <span>최고기록</span>
             <strong id="clearHighScoreValue">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>남은 합동기</span>
+            <strong id="clearUltimateValue">3회</strong>
           </div>
         </div>
 

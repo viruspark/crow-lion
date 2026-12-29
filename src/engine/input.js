@@ -5,11 +5,13 @@ import { LOGICAL_WIDTH, LOGICAL_HEIGHT, PLAYER_CONFIG } from '../config.js';
  * 모바일(캔버스 상대 드래그 + 우측 하단 '흡수 / 반사' 원형 가상 버튼) 통합 입력 관리자
  */
 export class InputManager {
-  constructor(canvas, absorbButton, { onAbsorbStart, onAbsorbRelease } = {}) {
+  constructor(canvas, absorbButton, { ultimateButton = null, onAbsorbStart, onAbsorbRelease, onUltimate } = {}) {
     this.canvas = canvas;
     this.absorbButton = absorbButton;
+    this.ultimateButton = ultimateButton;
     this.onAbsorbStart = onAbsorbStart || (() => {});
     this.onAbsorbRelease = onAbsorbRelease || (() => {});
+    this.onUltimate = onUltimate || (() => {});
 
     this.keys = new Set();
     this.absorbing = false;
@@ -44,6 +46,12 @@ export class InputManager {
       this.absorbButton.addEventListener('pointercancel', this._onButtonPointerUp);
       this.absorbButton.addEventListener('lostpointercapture', this._onButtonPointerUp);
       this.absorbButton.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    // 모바일 '합동기' 필살기 버튼
+    if (this.ultimateButton) {
+      this.ultimateButton.addEventListener('pointerdown', this._onUltimatePointerDown);
+      this.ultimateButton.addEventListener('contextmenu', (e) => e.preventDefault());
     }
   }
 
@@ -93,6 +101,17 @@ export class InputManager {
       this._spaceDown = true;
       this._syncAbsorbState();
     }
+    if (!e.repeat && (code === 'KeyX' || code === 'ShiftLeft' || code === 'ShiftRight')) {
+      e.preventDefault();
+      this.onUltimate();
+    }
+  };
+
+  _onUltimatePointerDown = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (this.ultimateButton?.disabled) return;
+    this.onUltimate();
   };
 
   _onKeyUp = (e) => {

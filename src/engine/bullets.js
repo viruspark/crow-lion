@@ -221,6 +221,10 @@ export function drawAbsorbableBullet(
     tailGrad.addColorStop(0, 'rgba(255, 212, 92, 0.95)');
     tailGrad.addColorStop(0.5, 'rgba(209, 54, 43, 0.72)');
     tailGrad.addColorStop(1, 'rgba(209, 54, 43, 0)');
+  } else if (style === 'winter') {
+    tailGrad.addColorStop(0, 'rgba(166, 244, 255, 0.96)');
+    tailGrad.addColorStop(0.55, 'rgba(36, 152, 214, 0.75)');
+    tailGrad.addColorStop(1, 'rgba(18, 62, 118, 0)');
   } else {
     tailGrad.addColorStop(0, 'rgba(255, 196, 61, 0.92)');
     tailGrad.addColorStop(0.55, 'rgba(232, 74, 27, 0.65)');
@@ -237,8 +241,8 @@ export function drawAbsorbableBullet(
 
   // 2) 외곽 먹선 + 화염 구슬 바탕
   ctx.beginPath();
-  ctx.arc(0, 0, r + 1.9, 0, Math.PI * 2);
-  ctx.fillStyle = cfg.inkColor;
+  ctx.arc(0, 0, r + 2.0, 0, Math.PI * 2);
+  ctx.fillStyle = style === 'winter' ? '#0d1e38' : cfg.inkColor;
   ctx.fill();
 
   const orbGrad = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.12, 0, 0, r);
@@ -250,6 +254,10 @@ export function drawAbsorbableBullet(
     orbGrad.addColorStop(0, '#fff7cc');
     orbGrad.addColorStop(0.48, '#f59f29');
     orbGrad.addColorStop(1, '#c92a2a');
+  } else if (style === 'winter') {
+    orbGrad.addColorStop(0, '#ffffff');
+    orbGrad.addColorStop(0.46, '#7ce8ff');
+    orbGrad.addColorStop(1, '#1472b8');
   } else {
     orbGrad.addColorStop(0, cfg.coreColor);
     orbGrad.addColorStop(0.5, cfg.midColor);
@@ -263,7 +271,6 @@ export function drawAbsorbableBullet(
   // 3) 계절별 회전 문양
   ctx.save();
   if (style === 'summer') {
-    // 6갈래 태양 화염 왕관
     ctx.rotate(time * 5.2);
     ctx.fillStyle = '#fff5b8';
     ctx.globalAlpha = 0.88;
@@ -277,7 +284,6 @@ export function drawAbsorbableBullet(
       ctx.fill();
     }
   } else if (style === 'autumn') {
-    // 3갈래 단풍 불씨 문양
     ctx.rotate(time * 4.6);
     ctx.fillStyle = '#ffe082';
     ctx.globalAlpha = 0.88;
@@ -291,8 +297,20 @@ export function drawAbsorbableBullet(
       ctx.closePath();
       ctx.fill();
     }
+  } else if (style === 'winter') {
+    // 6각 청색 영혼 눈꽃 문양
+    ctx.rotate(time * 3.8);
+    ctx.strokeStyle = '#e8fbff';
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.92;
+    for (let i = 0; i < 6; i += 1) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.25);
+      ctx.lineTo(0, -r * 0.86);
+      ctx.stroke();
+    }
   } else {
-    // 5장 벚꽃 불꽃 문양
     ctx.rotate(time * 4.2);
     ctx.fillStyle = cfg.petalColor;
     ctx.globalAlpha = 0.82;
@@ -305,14 +323,14 @@ export function drawAbsorbableBullet(
   }
   ctx.restore();
 
-  // 4) 백열 황금 중심 코어
+  // 4) 백열 중심 코어
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2);
   ctx.fill();
 
   if (beingAbsorbed) {
-    ctx.strokeStyle = '#fff5b8';
+    ctx.strokeStyle = style === 'winter' ? '#b8f5ff' : '#fff5b8';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.arc(0, 0, r + 4.5, 0, Math.PI * 2);
@@ -323,7 +341,8 @@ export function drawAbsorbableBullet(
 }
 
 /**
- * 회피 전용 탄막 (spring: 흑자주 가시 파편 / summer: 청백·암적 열선 창 / autumn: 회전 낙엽 칼날)
+ * 회피 전용 탄막
+ * (spring: 흑자주 가시 파편 / summer: 청백·암적 열선 창 / autumn: 회전 낙엽 칼날 / winter: 빙결 고드름 창)
  */
 export function drawDodgeBullet(ctx, x, y, angle, radius, time = 0, style = 'spring') {
   const cfg = BULLET_CONFIG.dodgeOnly;
@@ -331,6 +350,45 @@ export function drawDodgeBullet(ctx, x, y, angle, radius, time = 0, style = 'spr
 
   ctx.save();
   ctx.translate(x, y);
+
+  if (style === 'winter') {
+    // 진한 감청 외곽의 날카로운 빙결 고드름 창
+    ctx.rotate(angle);
+    const len = 23;
+    const w = 7.2;
+
+    ctx.beginPath();
+    ctx.moveTo(len, 0);
+    ctx.lineTo(1, -w);
+    ctx.lineTo(-len * 0.65, -w * 0.42);
+    ctx.lineTo(-len, 0);
+    ctx.lineTo(-len * 0.65, w * 0.42);
+    ctx.lineTo(1, w);
+    ctx.closePath();
+
+    const iceGrad = ctx.createLinearGradient(-len, 0, len, 0);
+    iceGrad.addColorStop(0, '#0f2347');
+    iceGrad.addColorStop(0.45, '#1d5696');
+    iceGrad.addColorStop(1, '#d9f7ff');
+    ctx.fillStyle = iceGrad;
+    ctx.fill();
+
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#09162e';
+    ctx.stroke();
+
+    // 예리한 빙결 능선 섬광
+    ctx.globalAlpha = glint;
+    ctx.strokeStyle = '#e8fbff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.55, 0);
+    ctx.lineTo(len * 0.82, 0);
+    ctx.stroke();
+
+    ctx.restore();
+    return;
+  }
 
   if (style === 'summer') {
     // 청백/암적 교차 열선 창 (길고 예리한 광선 창)

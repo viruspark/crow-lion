@@ -417,6 +417,64 @@ body {
   transform: rotate(45deg) scale(0.84);
 }
 
+.action-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ultimate-button {
+  pointer-events: auto;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 2.5px solid #2b1e16;
+  outline: 2px solid #7ce8ff;
+  outline-offset: -4px;
+  background: radial-gradient(circle at 35% 28%, #fff3b0 0%, #3a86b8 66%, #132d54 100%);
+  color: #fffdf5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  box-shadow:
+    0 6px 16px rgba(19, 45, 84, 0.42),
+    inset 0 2px 5px rgba(255, 255, 255, 0.5);
+  transition: transform 85ms ease, filter 85ms ease, opacity 120ms ease;
+  touch-action: none;
+}
+
+.ultimate-button-main {
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1.05;
+  text-shadow: 0 1px 4px rgba(12, 22, 42, 0.85);
+}
+
+.ultimate-button-count {
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #ffe88a;
+  text-shadow: 0 1px 3px rgba(12, 22, 42, 0.9);
+}
+
+.ultimate-button:active:not(:disabled) {
+  transform: scale(0.92);
+  filter: brightness(1.1);
+}
+
+.ultimate-button.is-depleted,
+.ultimate-button:disabled {
+  opacity: 0.46;
+  filter: grayscale(0.75);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
 .absorb-button {
   pointer-events: auto;
   flex-shrink: 0;
@@ -602,6 +660,15 @@ body {
   gap: 10px;
 }
 
+.result-stats.is-triple {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.result-stats.is-triple .stat-box strong {
+  font-size: 1.02rem;
+}
+
 .stat-box {
   padding: 11px 10px;
   border-radius: 12px;
@@ -670,18 +737,18 @@ body {
 .stage-chip-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .stage-chip {
   min-height: 32px;
-  min-width: 52px;
-  padding: 4px 11px;
+  min-width: 48px;
+  padding: 4px 9px;
   border-radius: 999px;
   border: 1.5px solid var(--gold);
   background: var(--hanji-solid);
   color: var(--ink-main);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   cursor: pointer;
   transition: background 90ms ease, transform 90ms ease, border-color 90ms ease;

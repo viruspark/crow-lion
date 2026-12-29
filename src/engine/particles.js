@@ -34,6 +34,12 @@ export class EffectsManager {
     this.comboPopTimer = 0;
     this.comboHoldTimer = 0;
 
+    // '까마귀사자 합동기' 필살기 연출 상태
+    this.ultimateTimer = 0;
+    this.ultimateDuration = 1.35;
+    this.ultimateOrigin = { x: LOGICAL_WIDTH * 0.5, y: LOGICAL_HEIGHT * 0.55 };
+    this.ultimateTarget = { x: LOGICAL_WIDTH * 0.5, y: 204 };
+
     this._initPetals('spring');
   }
 
@@ -49,24 +55,35 @@ export class EffectsManager {
     for (let i = 0; i < cfg.count; i += 1) {
       const isSummer = season === 'summer';
       const isAutumn = season === 'autumn';
+      const isWinter = season === 'winter';
       this.petals.push({
         x: Math.random() * LOGICAL_WIDTH,
         y: Math.random() * LOGICAL_HEIGHT,
         vx: isSummer
           ? (Math.random() - 0.5) * 26
-          : isAutumn
-            ? -32 - Math.random() * 30
-            : -20 - Math.random() * 26,
+          : isWinter
+            ? -36 - Math.random() * 44
+            : isAutumn
+              ? -32 - Math.random() * 30
+              : -20 - Math.random() * 26,
         vy: isSummer
           ? -(34 + Math.random() * 46)
-          : isAutumn
-            ? 38 + Math.random() * 42
-            : 30 + Math.random() * 38,
-        size: isSummer ? 3.5 + Math.random() * 4 : isAutumn ? 6 + Math.random() * 6 : 5 + Math.random() * 6.5,
+          : isWinter
+            ? 44 + Math.random() * 52
+            : isAutumn
+              ? 38 + Math.random() * 42
+              : 30 + Math.random() * 38,
+        size: isSummer
+          ? 3.5 + Math.random() * 4
+          : isWinter
+            ? 4.2 + Math.random() * 5
+            : isAutumn
+              ? 6 + Math.random() * 6
+              : 5 + Math.random() * 6.5,
         rot: Math.random() * Math.PI * 2,
         rotSpeed: (Math.random() - 0.5) * (isAutumn ? 3.6 : 2.6),
         swayPhase: Math.random() * Math.PI * 2,
-        alpha: 0.45 + Math.random() * 0.45,
+        alpha: 0.48 + Math.random() * 0.44,
         color: cfg.colors[i % cfg.colors.length],
         stroke: cfg.stroke,
       });
@@ -86,6 +103,40 @@ export class EffectsManager {
     this.comboCount = 0;
     this.comboPopTimer = 0;
     this.comboHoldTimer = 0;
+    this.ultimateTimer = 0;
+  }
+
+  triggerUltimateEffect({ playerX, playerY, bossX, bossY, durationSec = 1.35 }) {
+    this.ultimateDuration = durationSec;
+    this.ultimateTimer = durationSec;
+    this.ultimateOrigin = { x: playerX, y: playerY };
+    this.ultimateTarget = { x: bossX, y: bossY };
+    this.triggerScreenFlash(0.62, 0.34);
+
+    // 금빛·청빛 이중 충격파
+    this.shockwaves.push({
+      x: playerX,
+      y: playerY,
+      radius: 24,
+      maxRadius: 340,
+      life: 0.55,
+      maxLife: 0.55,
+      color: '#ffe066',
+      ink: '#2b1e16',
+    });
+    this.shockwaves.push({
+      x: bossX,
+      y: bossY,
+      radius: 28,
+      maxRadius: 240,
+      life: 0.52,
+      maxLife: 0.52,
+      color: '#7ce8ff',
+      ink: '#0e2544',
+    });
+
+    this.spawnHitBurst(bossX, bossY, '#ffe066', '#2b1e16');
+    this.spawnHitBurst(bossX, bossY, '#7ce8ff', '#0e2544');
   }
 
   triggerCombo(count) {
@@ -289,6 +340,9 @@ export class EffectsManager {
         this.comboCount = 0;
       }
     }
+    if (this.ultimateTimer > 0) {
+      this.ultimateTimer = Math.max(0, this.ultimateTimer - dt);
+    }
 
     // 계절별 전경 파티클 (봄: 벚꽃잎 / 여름: 상승 불티·햇살 / 가을: 흩날리는 단풍잎)
     const isSummer = this.season === 'summer';
@@ -425,6 +479,22 @@ export class EffectsManager {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      } else if (this.season === 'winter') {
+        // 6각 눈꽃 결정
+        const s = p.size;
+        ctx.strokeStyle = p.stroke;
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 3; k += 1) {
+          ctx.rotate(Math.PI / 3);
+          ctx.beginPath();
+          ctx.moveTo(0, -s);
+          ctx.lineTo(0, s);
+          ctx.stroke();
+        }
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.34, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         // 봄 벚꽃잎
         ctx.beginPath();
@@ -609,7 +679,7 @@ export class EffectsManager {
       ctx.restore();
     }
 
-    // 사자후 순간 화이트/골드 화면 섬광
+    // 사자후 / 합동기 순간 화면 섬광
     if (this.flashTimer > 0 && this.flashAlpha > 0) {
       const ratio = this.flashDuration > 0 ? this.flashTimer / this.flashDuration : 0;
       ctx.save();
@@ -623,14 +693,108 @@ export class EffectsManager {
         LOGICAL_HEIGHT * 0.72
       );
       fg.addColorStop(0, '#ffffff');
-      fg.addColorStop(1, '#ffe599');
+      fg.addColorStop(0.55, this.ultimateTimer > 0 ? '#b8f3ff' : '#ffe599');
+      fg.addColorStop(1, '#ffe066');
       ctx.fillStyle = fg;
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
       ctx.restore();
     }
 
+    // '까마귀사자 합동기!' 교차 참격 및 한지 붓글씨 배너
+    if (this.ultimateTimer > 0) {
+      const progress = 1 - this.ultimateTimer / this.ultimateDuration;
+      drawUltimateOverlay(ctx, LOGICAL_WIDTH, LOGICAL_HEIGHT, progress, this.ultimateTarget);
+    }
+
     ctx.restore();
   }
+}
+
+export function drawUltimateOverlay(ctx, width, height, progress = 0.3, target = null) {
+  const alpha = progress < 0.15 ? progress / 0.15 : progress > 0.75 ? (1 - progress) / 0.25 : 1;
+  const cx = width * 0.5;
+  const cy = height * 0.44;
+  const tx = target ? target.x : cx;
+  const ty = target ? target.y : height * 0.24;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+  // 사자(황금) & 까마귀(청흑) 교차 참격 아크
+  const slashAlpha = Math.max(0, 1 - progress * 1.4);
+  if (slashAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = slashAlpha;
+
+    // 황금 사자 참격선
+    ctx.strokeStyle = '#3b1506';
+    ctx.lineWidth = 24;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(width * 0.1, height * 0.78);
+    ctx.quadraticCurveTo(width * 0.32, height * 0.45, tx + 42, ty - 24);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffd452';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    // 청흑 까마귀 참격선
+    ctx.strokeStyle = '#0e1d36';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(width * 0.9, height * 0.78);
+    ctx.quadraticCurveTo(width * 0.68, height * 0.45, tx - 42, ty - 24);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#7ce8ff';
+    ctx.lineWidth = 12;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 중앙 한지 붓글씨 배너: '까마귀사자 합동기!'
+  const bw = Math.min(width - 36, 360);
+  const bh = 64;
+  const scale = progress < 0.16 ? 1.18 - (progress / 0.16) * 0.18 : 1;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  // 한지 두루마리 띠
+  ctx.fillStyle = 'rgba(250, 243, 228, 0.95)';
+  roundRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 14);
+  ctx.fill();
+
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#2b1e16';
+  ctx.stroke();
+
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#d49a34';
+  roundRectPath(ctx, -bw / 2 + 4, -bh / 2 + 4, bw - 8, bh - 8, 10);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 25px "Pretendard", "Noto Sans KR", serif';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#faf3e4';
+  ctx.strokeText('까마귀사자 합동기!', 0, 1);
+  ctx.fillStyle = '#23130c';
+  ctx.fillText('까마귀사자 합동기!', 0, 1);
+  ctx.restore();
+
+  ctx.restore();
 }
 
 export function drawComboBadgeShape(ctx, x, y, count, scale = 1, alpha = 1) {

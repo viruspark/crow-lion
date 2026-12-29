@@ -6,6 +6,7 @@ import {
   MAX_ABSORB_DISPLAY_STACK,
   MAX_DPR,
   PLAYER_CONFIG,
+  ULTIMATE_CONFIG,
   getReflectTier,
 } from './config.js';
 import { drawSprite, preloadAssets } from './assets/imageLoader.js';
@@ -19,6 +20,7 @@ import { validateStage } from './stages/stageInterface.js';
 import { SpringStage } from './stages/stage1_spring.js';
 import { SummerStage } from './stages/stage2_summer.js';
 import { AutumnStage } from './stages/stage3_autumn.js';
+import { WinterStage } from './stages/stage4_winter.js';
 
 const SCENE = {
   TITLE: 'title',
@@ -48,6 +50,8 @@ const soundText = document.getElementById('soundText');
 const chargeCountLabel = document.getElementById('chargeCountLabel');
 const chargeFill = document.getElementById('chargeFill');
 const absorbButton = document.getElementById('absorbButton');
+const ultimateButton = document.getElementById('ultimateButton');
+const ultimateCountLabel = document.getElementById('ultimateCountLabel');
 
 const stageBanner = document.getElementById('stageBanner');
 const stageBannerSub = document.getElementById('stageBannerSub');
@@ -62,6 +66,7 @@ const gameOverModal = document.getElementById('gameOverModal');
 const titleHighScore = document.getElementById('titleHighScore');
 const clearScoreValue = document.getElementById('clearScoreValue');
 const clearHighScoreValue = document.getElementById('clearHighScoreValue');
+const clearUltimateValue = document.getElementById('clearUltimateValue');
 const overScoreValue = document.getElementById('overScoreValue');
 const overHighScoreValue = document.getElementById('overHighScoreValue');
 
@@ -70,12 +75,13 @@ const clearRetryBtn = document.getElementById('clearRetryBtn');
 const overRetryBtn = document.getElementById('overRetryBtn');
 const stageSelectChips = Array.from(document.querySelectorAll('[data-stage-index]'));
 
-// 게임 핵심 객체 (stageInterface.js 기반 1·2·3무대 등록)
+// 게임 핵심 객체 (stageInterface.js 기반 1·2·3·4무대 등록)
 let assets = {};
 const stages = [
   validateStage(new SpringStage()),
   validateStage(new SummerStage()),
   validateStage(new AutumnStage()),
+  validateStage(new WinterStage()),
 ];
 const bullets = new BulletManager();
 const effects = new EffectsManager();
@@ -87,6 +93,7 @@ const state = {
   selectedStartStage: 0,
   score: 0,
   highScore: loadHighScore(),
+  ultimateLeft: ULTIMATE_CONFIG.maxUses,
   bannerTimer: 0,
   transitionTimer: 0,
   suctionParticleAccum: 0,
@@ -124,6 +131,7 @@ function unlockAudioOnGesture() {
 }
 
 const input = new InputManager(canvas, absorbButton, {
+  ultimateButton,
   onAbsorbStart: () => {
     unlockAudioOnGesture();
     if (state.scene !== SCENE.BATTLE) return;
@@ -133,6 +141,10 @@ const input = new InputManager(canvas, absorbButton, {
     state.player.absorbing = false;
     if (state.scene !== SCENE.BATTLE) return;
     fireLionRoarReflect();
+  },
+  onUltimate: () => {
+    unlockAudioOnGesture();
+    triggerUltimate();
   },
 });
 
@@ -172,6 +184,17 @@ function syncStageSelectChips() {
     chip.classList.toggle('is-selected', active);
     chip.setAttribute('aria-pressed', String(active));
   });
+}
+
+function syncUltimateButton() {
+  if (!ultimateButton) return;
+  const left = Math.max(0, state.ultimateLeft);
+  if (ultimateCountLabel) {
+    ultimateCountLabel.textContent = `(${left})`;
+  }
+  ultimateButton.disabled = left <= 0;
+  ultimateButton.classList.toggle('is-depleted', left <= 0);
+  ultimateButton.setAttribute('aria-label', `까마귀사자 합동기 잔여 ${left}회`);
 }
 
 function syncHud() {
@@ -221,6 +244,7 @@ function syncHud() {
   chargeFill.style.width = `${Math.min(100, (clamped / MAX_ABSORB_DISPLAY_STACK) * 100)}%`;
 
   syncSoundButton();
+  syncUltimateButton();
 }
 
 function setScene(nextScene) {
@@ -248,9 +272,12 @@ function setScene(nextScene) {
     sound.stopBgm();
     sound.playVictoryFanfare();
     updateHighScore(state.score);
-    clearModalTitle.textContent = '가을 무대까지 격파!';
+    clearModalTitle.textContent = '사계절 평정!';
     clearScoreValue.textContent = state.score.toLocaleString('ko-KR');
     clearHighScoreValue.textContent = state.highScore.toLocaleString('ko-KR');
+    if (clearUltimateValue) {
+      clearUltimateValue.textContent = `${state.ultimateLeft}회`;
+    }
   } else if (nextScene === SCENE.GAMEOVER) {
     sound.stopBgm();
     updateHighScore(state.score);
@@ -276,6 +303,7 @@ function beginStage(stageIdx, { resetRun = false } = {}) {
 
   if (resetRun) {
     state.score = 0;
+    state.ultimateLeft = ULTIMATE_CONFIG.maxUses;
     state.player = createInitialPlayer();
     state.crow = createInitialCrow();
   } else {
@@ -298,6 +326,64 @@ function startNewRun(startIdx = state.selectedStartStage) {
     document.activeElement.blur();
   }
   beginStage(startIdx, { resetRun: true });
+}
+
+/**
+ * 전체 런 3회 한정 궁극기: '까마귀사자 합동기'
+ * - 화면 모든 적 탄막/예고선 소거 후 점수 보너스 전환
+ * - 보스 집중 타격 + 무적 시간 + 히트스톱 + 금·청빛 섬광 및 한지 붓글씨 배너
+ */
+function triggerUltimate() {
+  if (state.scene !== SCENE.BATTLE || state.ultimateLeft <= 0) return;
+
+  state.ultimateLeft -= 1;
+  state.player.invulnerableTimer = Math.max(
+    state.player.invulnerableTimer,
+    ULTIMATE_CONFIG.invulnerableMs / 1000
+  );
+
+  // 화면 내 모든 탄막을 소거해 점수 보너스로 전환
+  const clearedCount = bullets.bullets.length;
+  for (let i = 0; i < bullets.bullets.length; i += 1) {
+    const b = bullets.bullets[i];
+    effects.spawnAbsorbBurst(b.x, b.y);
+  }
+  bullets.clear();
+
+  const clearBonus = clearedCount * ULTIMATE_CONFIG.scorePerBullet + 400;
+  state.score += clearBonus;
+
+  const stage = currentStage();
+  const boss = stage.boss;
+  const targetX = boss ? boss.x : LOGICAL_WIDTH * 0.5;
+  const targetY = boss ? boss.y : 204;
+
+  if (boss && boss.hp > 0) {
+    stage.applyDamage(ULTIMATE_CONFIG.bossDamage);
+  }
+
+  // 합동기 연출 + 까마귀 추적 깃털 추가 지원
+  effects.triggerUltimateEffect({
+    playerX: state.player.x,
+    playerY: state.player.y,
+    bossX: targetX,
+    bossY: targetY,
+    durationSec: ULTIMATE_CONFIG.bannerDurationSec,
+  });
+  effects.spawnCrowFeathers({
+    startX: state.crow.x,
+    startY: state.crow.y,
+    count: 6,
+    damage: 14,
+  });
+
+  sound.playUltimate();
+  gameLoop.triggerHitstop(ULTIMATE_CONFIG.hitstopMs);
+  effects.addShake(ULTIMATE_CONFIG.shakePx, 0.36);
+
+  updateHighScore(state.score);
+  checkBossDefeated();
+  syncHud();
 }
 
 function fireLionRoarReflect() {

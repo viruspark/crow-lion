@@ -167,6 +167,10 @@ export function drawBackgroundCover(
     sky.addColorStop(0, '#f7d5b8');
     sky.addColorStop(0.5, '#e89d6b');
     sky.addColorStop(1, '#6e342d');
+  } else if (key === 'bgWinter') {
+    sky.addColorStop(0, '#dcebf5');
+    sky.addColorStop(0.52, '#b9d6eb');
+    sky.addColorStop(1, '#587fa6');
   } else {
     sky.addColorStop(0, '#fde6ea');
     sky.addColorStop(0.48, '#fbf1dc');
@@ -334,6 +338,32 @@ export function drawFallbackSprite(ctx, key, x, y, size, time = 0) {
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#240b0e';
+    ctx.stroke();
+  } else if (key === 'bossWinter') {
+    // 겨울 빙결 왕관 & 6각 눈꽃 결정
+    ctx.save();
+    ctx.rotate(time * 0.45);
+    ctx.strokeStyle = '#7ad7f0';
+    ctx.lineWidth = 3.5;
+    for (let i = 0; i < 6; i += 1) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.45);
+      ctx.lineTo(0, -r * 1.02);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const winGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, r * 0.56);
+    winGrad.addColorStop(0, '#ffffff');
+    winGrad.addColorStop(0.55, '#8ad8f5');
+    winGrad.addColorStop(1, '#1b4d89');
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+    ctx.fillStyle = winGrad;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#132a4a';
     ctx.stroke();
   }
 

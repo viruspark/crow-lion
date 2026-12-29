@@ -43,6 +43,13 @@ const SEASON_BGM = {
     bass: [4, -1, 2, -1, 0, -1, 2, -1, 4, -1, 3, -1, 1, -1, 2, -1],
     wave: 'triangle',
   },
+  winter: {
+    // 차갑고 장엄한 최종 보스 5음계 테마
+    stepMs: 235,
+    melody: [10, -1, 9, 8, 5, -1, 7, 8, 12, -1, 10, 9, 8, 7, 5, 4],
+    bass: [0, -1, -1, 0, 3, -1, -1, 3, 4, -1, 2, -1, 0, -1, 4, -1],
+    wave: 'sine',
+  },
 };
 
 export class SoundEngine {
@@ -420,6 +427,53 @@ export class SoundEngine {
       gain.connect(this.sfxGain);
       osc.start(start);
       osc.stop(start + 0.55);
+    });
+  }
+
+  /**
+   * '까마귀사자 합동기' 발동 전용 웅장한 화음 + 굉음
+   */
+  playUltimate() {
+    if (!this._canPlaySfx()) return;
+    const now = this.ctx.currentTime;
+
+    // 1) 깊은 저음 굉음
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sawtooth';
+    sub.frequency.setValueAtTime(160, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 0.65);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(720, now);
+    filter.frequency.exponentialRampToValueAtTime(110, now + 0.65);
+
+    subGain.gain.setValueAtTime(0.0001, now);
+    subGain.gain.linearRampToValueAtTime(0.38, now + 0.025);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+
+    sub.connect(filter);
+    filter.connect(subGain);
+    subGain.connect(this.sfxGain);
+    sub.start(now);
+    sub.stop(now + 0.7);
+
+    // 2) 웅장한 5음계 금·청빛 화음
+    const chord = [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+    chord.forEach((freq, i) => {
+      const start = now + i * 0.032;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.15, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.75);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(start);
+      osc.stop(start + 0.78);
     });
   }
 }

@@ -190,10 +190,36 @@ export const AUTUMN_PALETTE = {
   hpGradient: 'linear-gradient(90deg, #9c1d24 0%, #d95326 55%, #ebb13d 100%)',
 };
 
+export const WINTER_PALETTE = {
+  seasonKey: 'winter',
+  hanjiBg: '#faf3e4',
+  hanjiInk: '#1b2638',
+  goldLine: '#8aa9c9',
+  tagColor: '#1f5f99',
+  frostCyan: '#7ad7f0',
+  frostSilver: '#e3f2fd',
+  deepNavy: '#132a4a',
+  crimsonAccent: '#d9264e',
+  hpGradient: 'linear-gradient(90deg, #1b4d89 0%, #4da6e0 55%, #b8ecff 100%)',
+};
+
 export const STAGE_BOSS_HP = {
   spring: 1250,
   summer: 1600,
   autumn: 1950,
+  winter: 2300,
+};
+
+export const ULTIMATE_CONFIG = {
+  maxUses: 3, // 전체 1~4무대 런당 3회 한정
+  invulnerableMs: 1600,
+  clearRadius: 1200, // 화면 전체 적 탄막 소거
+  scorePerBullet: 45,
+  bossDamage: 380,
+  hitstopMs: 110,
+  shakePx: 18,
+  bannerDurationSec: 1.35,
+  flashDurationSec: 0.34,
 };
 
 export const SEASON_PARTICLE_CONFIG = {
@@ -212,6 +238,11 @@ export const SEASON_PARTICLE_CONFIG = {
     colors: ['#c9312b', '#e36424', '#ebb038'],
     stroke: 'rgba(64, 20, 12, 0.48)',
   },
+  winter: {
+    count: 42,
+    colors: ['#ffffff', '#d8f3ff', '#9cd8f5'],
+    stroke: 'rgba(22, 54, 92, 0.42)',
+  },
 };
 
 export const ASSET_PATHS = {
@@ -224,6 +255,8 @@ export const ASSET_PATHS = {
   bgSummer: './assets/images/bg_summer.png',
   bossAutumn: './assets/images/boss_autumn.png',
   bgAutumn: './assets/images/bg_autumn.png',
+  bossWinter: './assets/images/boss_winter.png',
+  bgWinter: './assets/images/bg_winter.png',
 };
 
 export const STORAGE_KEYS = {
