@@ -1,5 +1,5 @@
 /**
- * 까마귀사자 코어 상수 설정
+ * 까마귀사자 코어 상수 설정 (Phase 2)
  * 모든 판정·연출 수치는 knowledge/animation_rules.md(SSOT)와 일치합니다.
  */
 
@@ -11,52 +11,66 @@ export const MAX_FRAME_DELTA = 0.1;
 export const MAX_DPR = 2;
 
 export const PLAYER_CONFIG = {
-  visualSize: 84,
-  coreHitboxRadius: 9, // 시각 반경(42px)의 약 21.4% (8~10px)
-  absorbRadius: 84, // 76~90px 범위의 넉넉한 흡수장
-  absorbCaptureRadius: 26, // 중심 도달 시 스택 적립 반경
-  absorbPullSpeed: 640,
-  moveSpeed: 340,
+  visualSize: 118, // Phase 1(84px) 대비 1.40배 확대
+  coreHitboxRadius: 8, // 실제 피격 판정 반경 8px (직경 16px)
+  coreDotRadiusMin: 4.5, // 일러스트를 가리지 않는 은은한 황금 점
+  coreDotRadiusMax: 5.5,
+  absorbRadius: 88,
+  absorbCaptureRadius: 28,
+  absorbPullSpeed: 660,
+  moveSpeed: 345,
   absorbMoveMultiplier: 0.62,
   maxHp: 4,
   invulnerableMs: 1400,
   blinkIntervalMs: 80,
   hitHitstopMs: 45,
-  hitShakePx: 10,
+  hitShakePx: 11,
   spawnX: LOGICAL_WIDTH * 0.5,
-  spawnY: LOGICAL_HEIGHT - 165,
-  boundsPaddingX: 38,
-  boundsTopY: 220,
-  boundsBottomY: LOGICAL_HEIGHT - 64,
+  spawnY: LOGICAL_HEIGHT - 172,
+  boundsPaddingX: 46,
+  boundsTopY: 235,
+  boundsBottomY: LOGICAL_HEIGHT - 74,
   mobileDragSensitivity: 1.08,
 };
 
 export const CROW_CONFIG = {
-  visualSize: 54,
-  offsetX: -52,
-  offsetY: -36,
+  visualSize: 76, // Phase 1(54px) 대비 1.41배 확대
+  offsetX: -68,
+  offsetY: -44,
   followLerp: 10,
-  featherSpeed: 660,
-  featherTurnRate: 9.5,
-  featherRadius: 8,
+  featherSpeed: 690,
+  featherTurnRate: 10.5,
+  featherRadius: 9,
+};
+
+export const COMBO_CONFIG = {
+  offsetX: 56,
+  offsetY: -54,
+  popScale: 1.42,
+  popDurationSec: 0.18,
+  holdDurationSec: 1.9,
 };
 
 export const BULLET_CONFIG = {
   absorbable: {
-    radius: 11,
-    glowRadius: 20,
+    radius: 11.5,
+    glowRadius: 21,
     scoreOnAbsorb: 50,
-    coreColor: '#fff7d1',
-    midColor: '#ffb338',
-    outerColor: '#ff6a1a',
+    inkColor: '#3b120b',
+    coreColor: '#fffbe0',
+    midColor: '#ffbe3b',
+    outerColor: '#e84a1b',
+    petalColor: '#ffd4e5',
   },
   dodgeOnly: {
     radius: 8,
-    length: 26,
-    width: 14,
-    coreColor: '#24091e',
-    midColor: '#66153f',
-    outlineColor: '#ff2e55',
+    length: 28,
+    width: 15,
+    inkColor: '#16071c',
+    bodyDark: '#2c103b',
+    bodyMid: '#58195c',
+    crimsonCore: '#ff2859',
+    crimsonHighlight: '#ff9cb4',
   },
 };
 
@@ -66,54 +80,60 @@ export const REFLECT_TIERS = [
     label: '사자후 · 소',
     minStack: 1,
     maxStack: 3,
-    beamWidth: 30,
-    beamDurationMs: 280,
-    baseDamage: 32,
-    perStackDamage: 12,
-    featherCount: 2,
-    featherDamage: 8,
-    hitstopMs: 35,
-    shakePx: 4,
-    scoreBonus: 120,
-    colorCore: '#fffce8',
-    colorMid: '#ffcf56',
-    colorOuter: '#ff7b29',
+    beamWidth: 36,
+    beamDurationMs: 290,
+    baseDamage: 48,
+    perStackDamage: 18,
+    featherCount: 3,
+    featherDamage: 10,
+    hitstopMs: 45,
+    shakePx: 6,
+    flashAlpha: 0.24,
+    scoreBonus: 140,
+    colorCore: '#fffef2',
+    colorMid: '#ffd452',
+    colorOuter: '#f26a1b',
+    inkEdge: '#4a1b08',
   },
   {
     id: 2,
     label: '사자후 · 중',
     minStack: 4,
     maxStack: 7,
-    beamWidth: 54,
-    beamDurationMs: 350,
-    baseDamage: 60,
-    perStackDamage: 14,
-    featherCount: 4,
-    featherDamage: 10,
-    hitstopMs: 58,
-    shakePx: 9,
-    scoreBonus: 320,
+    beamWidth: 64,
+    beamDurationMs: 360,
+    baseDamage: 88,
+    perStackDamage: 22,
+    featherCount: 5,
+    featherDamage: 13,
+    hitstopMs: 68,
+    shakePx: 11,
+    flashAlpha: 0.36,
+    scoreBonus: 360,
     colorCore: '#ffffff',
-    colorMid: '#ffe066',
-    colorOuter: '#ff5e1a',
+    colorMid: '#ffe169',
+    colorOuter: '#ea4e1b',
+    inkEdge: '#3d1206',
   },
   {
     id: 3,
     label: '사자후 · 극',
     minStack: 8,
     maxStack: Infinity,
-    beamWidth: 84,
-    beamDurationMs: 420,
-    baseDamage: 96,
-    perStackDamage: 16,
-    featherCount: 6,
-    featherDamage: 12,
-    hitstopMs: 85,
-    shakePx: 14,
-    scoreBonus: 650,
+    beamWidth: 96,
+    beamDurationMs: 430,
+    baseDamage: 138,
+    perStackDamage: 26,
+    featherCount: 7,
+    featherDamage: 16,
+    hitstopMs: 90,
+    shakePx: 16,
+    flashAlpha: 0.5,
+    scoreBonus: 720,
     colorCore: '#ffffff',
-    colorMid: '#fff08a',
-    colorOuter: '#ff3b1f',
+    colorMid: '#fff28c',
+    colorOuter: '#e6321e',
+    inkEdge: '#2e0b05',
   },
 ];
 
@@ -129,21 +149,16 @@ export function getReflectTier(stack) {
   return REFLECT_TIERS[0];
 }
 
-export const SAFE_GAP_MIN_PX = PLAYER_CONFIG.coreHitboxRadius * 2 * 2.5; // 45px
+export const SAFE_GAP_MIN_PX = PLAYER_CONFIG.coreHitboxRadius * 2 * 2.5; // 40px
 
 export const SPRING_PALETTE = {
-  skyTop: '#261c34',
-  skyMid: '#3c294a',
-  skyBottom: '#5a3b5c',
-  blossomMist: 'rgba(255, 198, 224, 0.22)',
-  mintMist: 'rgba(168, 235, 210, 0.16)',
-  sakuraPink: '#ffb8d4',
-  sakuraLight: '#ffe3ef',
-  mintAccent: '#98ebd0',
-  goldAccent: '#ffd166',
-  crimsonAccent: '#ff4f79',
-  panelBg: 'rgba(34, 22, 46, 0.86)',
-  panelBorder: 'rgba(255, 200, 225, 0.45)',
+  hanjiBg: '#faf3e4',
+  hanjiInk: '#2b1e16',
+  goldLine: '#c8963e',
+  sakuraPink: '#f7a9c4',
+  sakuraLight: '#ffe8f0',
+  jadeMint: '#7cc7b2',
+  crimsonAccent: '#d9264e',
 };
 
 export const ASSET_PATHS = {
@@ -151,8 +166,10 @@ export const ASSET_PATHS = {
   lionAbsorb: './assets/images/lion_absorb.png',
   crowPartner: './assets/images/crow_partner.png',
   bossSpring: './assets/images/boss_spring.png',
+  bgSpring: './assets/images/bg_spring.png',
 };
 
 export const STORAGE_KEYS = {
   highScore: 'crow_lion_high_score_v1',
+  soundMuted: 'crow_lion_sound_muted_v1',
 };

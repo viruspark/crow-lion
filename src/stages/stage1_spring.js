@@ -1,12 +1,15 @@
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT, SPRING_PALETTE } from '../config.js';
-import { drawSprite } from '../assets/imageLoader.js';
+import { drawBackgroundCover, drawSprite } from '../assets/imageLoader.js';
 import { BULLET_TYPE } from '../engine/bullets.js';
 import { StageBase } from './stageInterface.js';
 
+const PATTERN_NAMES = ['꽃비 부채꼴', '봄바람 회오리', '벚꽃 울타리'];
+
 /**
- * 제1무대 · 봄 — 꽃바람의 수호령
- * - 우아한 8자 부유 이동 + 체력 50% 이하 2페이즈 가속
- * - 패턴 3종 순환 (모든 패턴에서 플레이어 코어 직경 2.5배 = 45px 이상의 안전 빈틈 보장)
+ * 제1무대 · 봄 — 꽃바람의 수호령 (Phase 2 업그레이드)
+ * - 풀블리드 봄 배경(bg_spring.png) + 패럴랙스/숨쉬기
+ * - 1.38배 확대된 보스 스프라이트(224px) & 50~75초 격파 페이스(체력 1250)
+ * - 이름 있는 패턴 3종 순환 (모든 패턴에서 안전 빈틈 ≥ 40px 수학적 보장)
  */
 export class SpringStage extends StageBase {
   constructor() {
@@ -25,20 +28,22 @@ export class SpringStage extends StageBase {
   reset() {
     this.boss = {
       x: LOGICAL_WIDTH * 0.5,
-      y: 188,
-      baseY: 188,
-      hp: 900,
-      maxHp: 900,
-      hitRadius: 56,
-      visualSize: 162,
+      y: 204,
+      baseY: 204,
+      hp: 1250,
+      maxHp: 1250,
+      hitRadius: 68,
+      visualSize: 224, // Phase 1(162px) 대비 1.38배 확대
       phase: 1,
       flashTimer: 0,
       spriteKey: 'bossSpring',
+      currentPatternName: PATTERN_NAMES[0],
     };
     this.moveTime = 0;
     this.patternIndex = 0;
-    this.patternTimer = 0.85; // 전투 시작 직후 잠시 숨 고르기
+    this.patternTimer = 0.75;
     this.subStep = 0;
+    this.swirlAngle = 0;
     this.phase2Announced = false;
   }
 
@@ -50,27 +55,35 @@ export class SpringStage extends StageBase {
       boss.flashTimer = Math.max(0, boss.flashTimer - dt);
     }
 
-    // 체력 50% 이하 2페이즈 전환
+    // 체력 50% 이하 2단계 가속
     if (boss.phase === 1 && boss.hp <= boss.maxHp * 0.5) {
       boss.phase = 2;
       if (!this.phase2Announced) {
         this.phase2Announced = true;
-        effects.addShake(8, 0.32);
-        effects.spawnHitBurst(boss.x, boss.y, SPRING_PALETTE.sakuraPink);
-        effects.spawnCallout(boss.x, boss.y + 84, '꽃바람이 거세진다!', '#ffb8d4');
+        effects.addShake(9, 0.32);
+        effects.spawnHitBurst(boss.x, boss.y, SPRING_PALETTE.sakuraPink, '#5c1f38');
+        effects.spawnCallout(boss.x, boss.y + 104, '꽃바람이 거세진다!', '#fff4f8', '#6b1839');
       }
     }
 
-    // 우아한 8자(Lissajous) 부유 이동
-    const speedMul = boss.phase === 2 ? 1.38 : 1.0;
-    this.moveTime += dt * 0.88 * speedMul;
-    boss.x = LOGICAL_WIDTH * 0.5 + Math.sin(this.moveTime) * 142;
-    boss.y = boss.baseY + Math.sin(this.moveTime * 2) * 32;
+    // 우아한 8자 부유 이동
+    const speedMul = boss.phase === 2 ? 1.36 : 1.0;
+    this.moveTime += dt * 0.86 * speedMul;
+    boss.x = LOGICAL_WIDTH * 0.5 + Math.sin(this.moveTime) * 136;
+    boss.y = boss.baseY + Math.sin(this.moveTime * 2) * 30;
 
     // 패턴 3종 순환 실행
     this.patternTimer -= dt;
     if (this.patternTimer <= 0) {
       this._executePatternStep(player, bullets);
+    }
+  }
+
+  _setPattern(index) {
+    this.patternIndex = index;
+    this.subStep = 0;
+    if (this.boss) {
+      this.boss.currentPatternName = PATTERN_NAMES[index] ?? PATTERN_NAMES[0];
     }
   }
 
@@ -81,18 +94,19 @@ export class SpringStage extends StageBase {
     const aimAngle = Math.atan2(player.y - boss.y, player.x - boss.x);
 
     if (this.patternIndex === 0) {
-      // 패턴 ①: 부채꼴 황금 불꽃 구슬 (흡수 유도용)
-      // 각도 간격 0.26 rad -> r=360px 기준 순수 빈틈 약 71.6px (45px 이상 보장)
-      const count = isP2 ? 6 : 5;
-      const spreadStep = 0.26;
-      const speed = isP2 ? 235 : 210;
-      const startAngle = Math.PI / 2 - ((count - 1) * spreadStep) / 2;
+      // 패턴 ①: 꽃비 부채꼴 — 황금 벚꽃 불꽃 구슬이 부채꼴 리듬으로 펼쳐져 연속 흡수 유도
+      // 각도 간격 0.25 rad -> r=340px 기준 중심 간격 85px, 순수 빈틈 약 62px (>= 40px)
+      const count = isP2 ? 7 : 6;
+      const spreadStep = 0.25;
+      const speed = isP2 ? 236 : 210;
+      const sway = (this.subStep % 2 === 0 ? -0.05 : 0.05);
+      const startAngle = Math.PI / 2 + sway - ((count - 1) * spreadStep) / 2;
 
       for (let i = 0; i < count; i += 1) {
         const a = startAngle + i * spreadStep;
         bullets.spawn({
           x: boss.x,
-          y: boss.y + 34,
+          y: boss.y + 44,
           vx: Math.cos(a) * speed,
           vy: Math.sin(a) * speed,
           type: BULLET_TYPE.ABSORBABLE,
@@ -101,136 +115,109 @@ export class SpringStage extends StageBase {
 
       this.subStep += 1;
       if (this.subStep < 2) {
-        this.patternTimer = 0.72 * cadence;
+        this.patternTimer = 0.68 * cadence;
       } else {
-        this.subStep = 0;
-        this.patternIndex = 1;
-        this.patternTimer = 1.05 * cadence;
+        this._setPattern(1);
+        this.patternTimer = 0.95 * cadence;
       }
     } else if (this.patternIndex === 1) {
-      // 패턴 ②: 직선 가시 화살촉 조준 사격 (회피용)
-      // 각도 간격 0.30 rad -> r=360px 기준 순수 빈틈 약 92px (45px 이상 보장)
-      const count = 3;
-      const spreadStep = 0.3;
-      const speed = isP2 ? 320 : 285;
+      // 패턴 ②: 봄바람 회오리 — 벚꽃 불꽃 고리/나선 전개 + 중간 가시 파편 교차
+      // 7방위 고리(간격 0.897 rad -> r=200px에서도 순수 빈틈 >= 150px) + 2발 가시 파편(간격 0.44 rad)
+      const ringCount = isP2 ? 8 : 7;
+      const ringSpeed = isP2 ? 220 : 196;
+      this.swirlAngle += 0.34;
 
-      for (let i = 0; i < count; i += 1) {
-        const offset = (i - (count - 1) / 2) * spreadStep;
+      for (let i = 0; i < ringCount; i += 1) {
+        const a = this.swirlAngle + (i * Math.PI * 2) / ringCount;
+        // 아래쪽 반구 위주로 펼쳐져 플레이어에게 도달
+        if (Math.sin(a) > -0.22) {
+          bullets.spawn({
+            x: boss.x + Math.cos(a) * 26,
+            y: boss.y + 30 + Math.sin(a) * 20,
+            vx: Math.cos(a) * ringSpeed,
+            vy: Math.sin(a) * ringSpeed,
+            type: BULLET_TYPE.ABSORBABLE,
+          });
+        }
+      }
+
+      // 가시 파편 2발 조준 전개 (간격 0.44 rad -> 순수 빈틈 >= 130px)
+      const shardSpeed = isP2 ? 315 : 282;
+      for (let s = 0; s < 2; s += 1) {
+        const offset = (s === 0 ? -0.22 : 0.22);
         const a = aimAngle + offset;
         bullets.spawn({
           x: boss.x,
-          y: boss.y + 38,
-          vx: Math.cos(a) * speed,
-          vy: Math.sin(a) * speed,
+          y: boss.y + 46,
+          vx: Math.cos(a) * shardSpeed,
+          vy: Math.sin(a) * shardSpeed,
           type: BULLET_TYPE.DODGE_ONLY,
         });
       }
 
       this.subStep += 1;
-      const repeatCount = isP2 ? 2 : 1;
-      if (this.subStep < repeatCount) {
-        this.patternTimer = 0.52 * cadence;
+      const waves = isP2 ? 3 : 2;
+      if (this.subStep < waves) {
+        this.patternTimer = 0.62 * cadence;
       } else {
-        this.subStep = 0;
-        this.patternIndex = 2;
+        this._setPattern(2);
         this.patternTimer = 1.0 * cadence;
       }
     } else {
-      // 패턴 ③: 꽃바람 교차 탄막 (황금 구슬 사이로 화살촉이 지나가며 흡수-회피 리듬 유도)
-      if (this.subStep === 0) {
-        // 1파: 넓은 부채꼴 황금 구슬 (간격 0.28 rad -> 빈틈 약 78px)
-        const orbCount = 5;
-        const step = 0.28;
-        const speed = isP2 ? 225 : 200;
-        const base = Math.PI / 2 - ((orbCount - 1) * step) / 2;
-        for (let i = 0; i < orbCount; i += 1) {
-          const a = base + i * step;
-          bullets.spawn({
-            x: boss.x,
-            y: boss.y + 32,
-            vx: Math.cos(a) * speed,
-            vy: Math.sin(a) * speed,
-            type: BULLET_TYPE.ABSORBABLE,
-          });
-        }
-        this.subStep = 1;
-        this.patternTimer = 0.48 * cadence;
+      // 패턴 ③: 벚꽃 울타리 — 기둥·종 모양 대형으로 불꽃 구슬과 가시 파편 교차 전개
+      // 레인 간격 88px (최대 탄막 반경 합 23px -> 순수 빈틈 65px >= 40px 수학적 보장)
+      const lanes = 5;
+      const laneSpacing = 88;
+      const startX = LOGICAL_WIDTH * 0.5 - ((lanes - 1) * laneSpacing) / 2;
+      const baseSpeed = isP2 ? 255 : 225;
+
+      for (let i = 0; i < lanes; i += 1) {
+        const lx = startX + i * laneSpacing;
+        // 종 모양 곡선 오프셋(가운데가 먼저 내려오는 실루엣)
+        const bellOffset = Math.abs(i - 2) * 26;
+        const isSpikeLane = (i + this.subStep) % 2 === 1;
+
+        bullets.spawn({
+          x: lx,
+          y: boss.y + 38 - bellOffset * 0.45,
+          vx: 0,
+          vy: isSpikeLane ? baseSpeed * 1.12 : baseSpeed * 0.94,
+          type: isSpikeLane ? BULLET_TYPE.DODGE_ONLY : BULLET_TYPE.ABSORBABLE,
+        });
+      }
+
+      this.subStep += 1;
+      const waves = isP2 ? 3 : 2;
+      if (this.subStep < waves) {
+        this.patternTimer = 0.72 * cadence;
       } else {
-        // 2파: 황금 구슬 사이 빈틈으로 날아드는 가시 화살촉 2발 (간격 0.44 rad -> 빈틈 약 142px)
-        const spikeCount = 2;
-        const step = 0.44;
-        const speed = isP2 ? 295 : 265;
-        for (let i = 0; i < spikeCount; i += 1) {
-          const offset = (i - (spikeCount - 1) / 2) * step;
-          const a = aimAngle + offset;
-          bullets.spawn({
-            x: boss.x,
-            y: boss.y + 38,
-            vx: Math.cos(a) * speed,
-            vy: Math.sin(a) * speed,
-            type: BULLET_TYPE.DODGE_ONLY,
-          });
-        }
-        this.subStep = 0;
-        this.patternIndex = 0;
-        this.patternTimer = 1.15 * cadence;
+        this._setPattern(0);
+        this.patternTimer = 1.05 * cadence;
       }
     }
   }
 
-  renderBackground(ctx, time) {
-    // 봄 황혼 벚꽃 하늘 그라데이션 (탄막 시인성과 파스텔 핑크·민트 무드 조화)
-    const sky = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
-    sky.addColorStop(0, SPRING_PALETTE.skyTop);
-    sky.addColorStop(0.55, SPRING_PALETTE.skyMid);
-    sky.addColorStop(1, SPRING_PALETTE.skyBottom);
-    ctx.fillStyle = sky;
+  renderBackground(ctx, time, { assets, player } = {}) {
+    // 보스·플레이어 위치에 반응하는 미세 패럴랙스 + 호흡 줌
+    const pxNorm = player ? (player.x - LOGICAL_WIDTH * 0.5) / (LOGICAL_WIDTH * 0.5) : 0;
+    const bxNorm = this.boss ? (this.boss.x - LOGICAL_WIDTH * 0.5) / (LOGICAL_WIDTH * 0.5) : 0;
+    const offsetX = -(pxNorm * 7 + bxNorm * 4);
+    const offsetY = Math.sin(time * 0.7) * 5;
+    const zoom = 1.05 + Math.sin(time * 0.62) * 0.012;
+
+    drawBackgroundCover(ctx, assets, 'bgSpring', LOGICAL_WIDTH, LOGICAL_HEIGHT, {
+      offsetX,
+      offsetY,
+      zoom,
+    });
+
+    // 상단 HUD 가독성과 전경 탄막 대비를 돕는 은은한 봄빛 대기 막
+    const veil = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+    veil.addColorStop(0, 'rgba(252, 244, 232, 0.14)');
+    veil.addColorStop(0.5, 'rgba(255, 250, 244, 0.04)');
+    veil.addColorStop(1, 'rgba(28, 42, 46, 0.12)');
+    ctx.fillStyle = veil;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    // 부드러운 봄 안개 광륜 (핑크 & 민트)
-    ctx.save();
-    const mist1 = ctx.createRadialGradient(
-      LOGICAL_WIDTH * 0.25,
-      LOGICAL_HEIGHT * 0.22,
-      10,
-      LOGICAL_WIDTH * 0.25,
-      LOGICAL_HEIGHT * 0.22,
-      250
-    );
-    mist1.addColorStop(0, SPRING_PALETTE.blossomMist);
-    mist1.addColorStop(1, 'rgba(255, 198, 224, 0)');
-    ctx.fillStyle = mist1;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    const mist2 = ctx.createRadialGradient(
-      LOGICAL_WIDTH * 0.78,
-      LOGICAL_HEIGHT * 0.72,
-      10,
-      LOGICAL_WIDTH * 0.78,
-      LOGICAL_HEIGHT * 0.72,
-      260
-    );
-    mist2.addColorStop(0, SPRING_PALETTE.mintMist);
-    mist2.addColorStop(1, 'rgba(168, 235, 210, 0)');
-    ctx.fillStyle = mist2;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    // 원경 은은한 수호령 문양 링
-    ctx.translate(LOGICAL_WIDTH * 0.5, 210);
-    ctx.rotate(time * 0.12);
-    ctx.strokeStyle = 'rgba(255, 214, 232, 0.12)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 16]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 178, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.rotate(-time * 0.2);
-    ctx.strokeStyle = 'rgba(152, 235, 208, 0.12)';
-    ctx.beginPath();
-    ctx.arc(0, 0, 134, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
   }
 
   renderBoss(ctx, assets, time) {
@@ -238,44 +225,37 @@ export class SpringStage extends StageBase {
     if (!boss || boss.hp <= 0) return;
 
     ctx.save();
-    // 2페이즈 꽃바람 오라
+    // 2단계 격화 시 은은한 벚꽃·금빛 오라
     if (boss.phase === 2) {
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const pulse = 1 + Math.sin(time * 8) * 0.08;
-      const aura = ctx.createRadialGradient(
-        boss.x,
-        boss.y,
-        16,
-        boss.x,
-        boss.y,
-        boss.visualSize * 0.62 * pulse
-      );
-      aura.addColorStop(0, 'rgba(255, 184, 212, 0.34)');
-      aura.addColorStop(0.6, 'rgba(152, 235, 208, 0.18)');
-      aura.addColorStop(1, 'rgba(255, 184, 212, 0)');
+      const pulse = 1 + Math.sin(time * 8) * 0.07;
+      const auraR = boss.visualSize * 0.54 * pulse;
+      const aura = ctx.createRadialGradient(boss.x, boss.y, 18, boss.x, boss.y, auraR);
+      aura.addColorStop(0, 'rgba(255, 226, 170, 0.36)');
+      aura.addColorStop(0.6, 'rgba(247, 146, 184, 0.24)');
+      aura.addColorStop(1, 'rgba(247, 146, 184, 0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(boss.x, boss.y, boss.visualSize * 0.62 * pulse, 0, Math.PI * 2);
+      ctx.arc(boss.x, boss.y, auraR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    const bobY = Math.sin(time * 3.2) * 5;
+    const bobY = Math.sin(time * 3.1) * 6;
     drawSprite(ctx, assets, boss.spriteKey, boss.x, boss.y + bobY, boss.visualSize, time);
 
-    // 피격 백색 플래시 오버레이
+    // 피격 화이트/골드 플래시
     if (boss.flashTimer > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(0.85, boss.flashTimer * 7);
-      const flash = ctx.createRadialGradient(boss.x, boss.y + bobY, 6, boss.x, boss.y + bobY, 74);
+      ctx.globalAlpha = Math.min(0.9, boss.flashTimer * 7.5);
+      const flash = ctx.createRadialGradient(boss.x, boss.y + bobY, 8, boss.x, boss.y + bobY, 96);
       flash.addColorStop(0, '#ffffff');
-      flash.addColorStop(0.55, 'rgba(255, 238, 175, 0.8)');
-      flash.addColorStop(1, 'rgba(255, 238, 175, 0)');
+      flash.addColorStop(0.55, 'rgba(255, 232, 150, 0.85)');
+      flash.addColorStop(1, 'rgba(255, 232, 150, 0)');
       ctx.fillStyle = flash;
       ctx.beginPath();
-      ctx.arc(boss.x, boss.y + bobY, 74, 0, Math.PI * 2);
+      ctx.arc(boss.x, boss.y + bobY, 96, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

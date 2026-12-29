@@ -21,3 +21,20 @@ export function saveHighScore(score) {
   }
   return best;
 }
+
+export function loadSoundMuted() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEYS.soundMuted) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveSoundMuted(muted) {
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.soundMuted, muted ? '1' : '0');
+  } catch {
+    // 무시
+  }
+  return Boolean(muted);
+}

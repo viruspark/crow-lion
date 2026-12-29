@@ -101,14 +101,14 @@ function cleanWhiteEdgeBackground(img, threshold = 242) {
   return canvas;
 }
 
-function loadSingleImage(src) {
+function loadSingleImage(src, { skipBackgroundClean = false } = {}) {
   return new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
       resolve({
         ok: true,
-        source: cleanWhiteEdgeBackground(img),
+        source: skipBackgroundClean ? img : cleanWhiteEdgeBackground(img),
         width: img.naturalWidth,
         height: img.naturalHeight,
       });
@@ -123,13 +123,48 @@ function loadSingleImage(src) {
 export async function preloadAssets(paths = ASSET_PATHS) {
   const entries = Object.entries(paths);
   const results = await Promise.all(
-    entries.map(async ([key, src]) => [key, await loadSingleImage(src)])
+    entries.map(async ([key, src]) => [
+      key,
+      await loadSingleImage(src, { skipBackgroundClean: key.startsWith('bg') }),
+    ])
   );
   const assets = {};
   for (const [key, res] of results) {
     assets[key] = res;
   }
   return assets;
+}
+
+/**
+ * 배경 이미지를 캔버스에 cover 비율로 풀블리드 렌더링하며 패럴랙스/숨쉬기 줌을 지원합니다.
+ */
+export function drawBackgroundCover(
+  ctx,
+  assets,
+  key,
+  targetW,
+  targetH,
+  { offsetX = 0, offsetY = 0, zoom = 1.04 } = {}
+) {
+  const entry = assets?.[key];
+  if (entry && entry.ok && entry.source && entry.width > 0 && entry.height > 0) {
+    const baseScale = Math.max(targetW / entry.width, targetH / entry.height) * zoom;
+    const drawW = entry.width * baseScale;
+    const drawH = entry.height * baseScale;
+    const drawX = (targetW - drawW) * 0.5 + offsetX;
+    const drawY = (targetH - drawH) * 0.5 + offsetY;
+    ctx.drawImage(entry.source, drawX, drawY, drawW, drawH);
+    return true;
+  }
+
+  // 배경 이미지 미로드 시 따뜻한 봄 수채화 폴백
+  const sky = ctx.createLinearGradient(0, 0, 0, targetH);
+  sky.addColorStop(0, '#fde6ea');
+  sky.addColorStop(0.48, '#fbf1dc');
+  sky.addColorStop(1, '#bfe3da');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, targetW, targetH);
+  return false;
 }
 
 /**

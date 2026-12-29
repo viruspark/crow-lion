@@ -9,7 +9,7 @@
     <title>까마귀사자</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23261c34' stroke='%23ffd166' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23ff922b'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23faf3e4' stroke='%23c8963e' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23e84a1b'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="./style.css" />
   </head>
@@ -23,12 +23,15 @@
           aria-label="까마귀사자 전투 화면"
         ></canvas>
 
-        <!-- 전투 상단 HUD -->
+        <!-- 상단 한지·금테 HUD -->
         <header class="hud-top is-hidden" id="hudTop" aria-live="polite">
-          <div class="boss-bar-wrap">
+          <div class="boss-card">
             <div class="boss-meta">
-              <span class="boss-name" id="bossNameLabel">꽃바람의 수호령</span>
-              <span class="boss-phase" id="bossPhaseLabel">1단계</span>
+              <div class="boss-title-group">
+                <span class="season-tag" id="seasonTag">[봄]</span>
+                <span class="boss-name" id="bossNameLabel">꽃바람의 수호령</span>
+              </div>
+              <span class="pattern-badge" id="patternNameLabel">꽃비 부채꼴</span>
             </div>
             <div class="boss-hp-track" role="progressbar" aria-label="보스 체력">
               <div class="boss-hp-fill" id="bossHpFill"></div>
@@ -36,16 +39,30 @@
           </div>
 
           <div class="status-row">
-            <div class="hearts-wrap" id="heartsWrap" aria-label="플레이어 체력"></div>
-            <div class="scores-wrap">
+            <div class="left-status">
+              <div class="hearts-wrap" id="heartsWrap" aria-label="플레이어 체력"></div>
+              <span class="crow-chip" id="crowStatusLabel">까마귀 대기</span>
+            </div>
+
+            <div class="right-status">
               <div class="score-chip">
                 <span class="chip-label">점수</span>
                 <strong class="chip-value" id="scoreValue">0</strong>
               </div>
               <div class="score-chip">
-                <span class="chip-label">최고기록</span>
+                <span class="chip-label">최고</span>
                 <strong class="chip-value" id="highScoreValue">0</strong>
               </div>
+              <button
+                type="button"
+                class="sound-toggle"
+                id="soundToggleBtn"
+                aria-label="음향 켜기 또는 끄기"
+                aria-pressed="true"
+              >
+                <span class="sound-icon" id="soundIcon" aria-hidden="true">♪</span>
+                <span class="sound-text" id="soundText">음향 켬</span>
+              </button>
             </div>
           </div>
         </header>
@@ -58,9 +75,9 @@
           </h2>
         </div>
 
-        <!-- 하단 흡수 게이지 및 모바일 '흡수 / 반사' 가상 버튼 -->
+        <!-- 하단 사자후 게이지 + 범례 + '흡수 / 반사' 원형 버튼 -->
         <div class="hud-bottom is-hidden" id="hudBottom">
-          <div class="charge-panel" aria-label="흡수 충전 게이지">
+          <div class="charge-panel" aria-label="사자후 충전 및 탄막 범례">
             <div class="charge-header">
               <span class="charge-label">사자후 충전</span>
               <strong class="charge-count" id="chargeCountLabel">0 / 12</strong>
@@ -68,7 +85,14 @@
             <div class="charge-track">
               <div class="charge-fill" id="chargeFill"></div>
             </div>
-            <p class="charge-hint" id="chargeTierHint">황금 구슬을 흡수해 반사하세요</p>
+            <div class="mini-legend" aria-label="탄막 구분 범례">
+              <span class="mini-legend-item">
+                <i class="mini-dot is-absorb" aria-hidden="true"></i>불꽃 흡수
+              </span>
+              <span class="mini-legend-item">
+                <i class="mini-dot is-dodge" aria-hidden="true"></i>가시 회피
+              </span>
+            </div>
           </div>
 
           <button
@@ -85,14 +109,14 @@
       </div>
     </main>
 
-    <!-- 뷰포트 중앙 안전 영역 오버레이 모달 (모바일/PC 공통 잘림 방지) -->
+    <!-- 뷰포트 중앙 안전 영역 한지·금테 모달 -->
     <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
       <!-- 타이틀 모달 -->
       <section class="modal-card" id="titleModal">
         <p class="modal-eyebrow">탄막 흡수 · 반사 보스전</p>
         <h1 class="modal-title">까마귀사자</h1>
         <p class="modal-desc">
-          황금 불꽃 구슬을 <strong>흡수</strong>해 힘을 모으고,<br />
+          벚꽃 불꽃 구슬을 <strong>흡수</strong>해 힘을 모으고,<br />
           손을 떼는 순간 <strong>사자후 반사 광선</strong>으로 반격하세요.
         </p>
 
@@ -100,15 +124,15 @@
           <div class="legend-item">
             <span class="legend-dot is-absorb" aria-hidden="true"></span>
             <div>
-              <strong>황금 불꽃 구슬</strong>
-              <span>흡수해 사자후 충전</span>
+              <strong>불꽃 흡수</strong>
+              <span>연속 흡수 · 사자후 충전</span>
             </div>
           </div>
           <div class="legend-item">
             <span class="legend-dot is-dodge" aria-hidden="true"></span>
             <div>
-              <strong>가시 화살촉</strong>
-              <span>흡수 불가 · 반드시 회피</span>
+              <strong>가시 회피</strong>
+              <span>흡수 불가 · 이동 회피</span>
             </div>
           </div>
         </div>
@@ -127,7 +151,7 @@
 
       <!-- 무대 격파(클리어) 모달 -->
       <section class="modal-card is-hidden" id="clearModal">
-        <p class="modal-eyebrow is-mint">무대 격파!</p>
+        <p class="modal-eyebrow is-jade">무대 격파!</p>
         <h2 class="modal-title" id="clearModalTitle">1무대 격파!</h2>
         <p class="modal-desc">꽃바람의 수호령을 정화하고 봄의 결계를 돌파했습니다.</p>
 
@@ -150,7 +174,7 @@
         <p class="modal-eyebrow is-crimson">전투 불능</p>
         <h2 class="modal-title">도전 종료</h2>
         <p class="modal-desc">
-          가시 화살촉은 피하고 황금 불꽃 구슬을 흡수해 다시 맞서 보세요.
+          흑자주 가시 파편은 피하고 벚꽃 불꽃 구슬을 흡수해 다시 맞서 보세요.
         </p>
 
         <div class="result-stats">

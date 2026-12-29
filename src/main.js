@@ -13,6 +13,7 @@ import { GameLoop } from './engine/gameLoop.js';
 import { InputManager } from './engine/input.js';
 import { BulletManager } from './engine/bullets.js';
 import { EffectsManager } from './engine/particles.js';
+import { SoundEngine } from './engine/audio.js';
 import { loadHighScore, saveHighScore } from './engine/storage.js';
 import { validateStage } from './stages/stageInterface.js';
 import { SpringStage } from './stages/stage1_spring.js';
@@ -30,15 +31,19 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const hudTop = document.getElementById('hudTop');
 const hudBottom = document.getElementById('hudBottom');
+const seasonTag = document.getElementById('seasonTag');
 const bossNameLabel = document.getElementById('bossNameLabel');
-const bossPhaseLabel = document.getElementById('bossPhaseLabel');
+const patternNameLabel = document.getElementById('patternNameLabel');
 const bossHpFill = document.getElementById('bossHpFill');
 const heartsWrap = document.getElementById('heartsWrap');
+const crowStatusLabel = document.getElementById('crowStatusLabel');
 const scoreValue = document.getElementById('scoreValue');
 const highScoreValue = document.getElementById('highScoreValue');
+const soundToggleBtn = document.getElementById('soundToggleBtn');
+const soundIcon = document.getElementById('soundIcon');
+const soundText = document.getElementById('soundText');
 const chargeCountLabel = document.getElementById('chargeCountLabel');
 const chargeFill = document.getElementById('chargeFill');
-const chargeTierHint = document.getElementById('chargeTierHint');
 const absorbButton = document.getElementById('absorbButton');
 
 const stageBanner = document.getElementById('stageBanner');
@@ -65,6 +70,7 @@ let assets = {};
 const stage = validateStage(new SpringStage());
 const bullets = new BulletManager();
 const effects = new EffectsManager();
+const sound = new SoundEngine();
 
 const state = {
   scene: SCENE.TITLE,
@@ -72,6 +78,7 @@ const state = {
   highScore: loadHighScore(),
   bannerTimer: 0,
   suctionParticleAccum: 0,
+  lastPatternName: '',
   player: createInitialPlayer(),
   crow: createInitialCrow(),
 };
@@ -95,8 +102,14 @@ function createInitialCrow() {
   };
 }
 
+function unlockAudioOnGesture() {
+  sound.unlock();
+  syncSoundButton();
+}
+
 const input = new InputManager(canvas, absorbButton, {
   onAbsorbStart: () => {
+    unlockAudioOnGesture();
     if (state.scene !== SCENE.BATTLE) return;
     state.player.absorbing = true;
   },
@@ -129,15 +142,23 @@ function updateHighScore(nextScore) {
   }
 }
 
+function syncSoundButton() {
+  const isOn = !sound.isMuted();
+  soundToggleBtn.setAttribute('aria-pressed', String(isOn));
+  soundIcon.textContent = isOn ? '♪' : '✕';
+  soundText.textContent = isOn ? '음향 켬' : '음향 끔';
+}
+
 function syncHud() {
   const boss = stage.boss;
   const hpRatio = boss && boss.maxHp > 0 ? Math.max(0, boss.hp / boss.maxHp) : 0;
+  seasonTag.textContent = `[${stage.seasonName}]`;
   bossNameLabel.textContent = stage.bossName;
   bossHpFill.style.width = `${(hpRatio * 100).toFixed(1)}%`;
 
-  const isPhase2 = boss && boss.phase === 2;
-  bossPhaseLabel.textContent = isPhase2 ? '2단계 · 격화' : '1단계';
-  bossPhaseLabel.classList.toggle('is-phase2', Boolean(isPhase2));
+  const patternName = boss?.currentPatternName || '꽃비 부채꼴';
+  patternNameLabel.textContent = patternName;
+  state.lastPatternName = patternName;
 
   // 플레이어 하트
   heartsWrap.innerHTML = '';
@@ -149,24 +170,27 @@ function syncHud() {
     heartsWrap.appendChild(heart);
   }
 
+  // 까마귀 동료 상태 표시
+  const stack = state.player.absorbStack;
+  const tier = getReflectTier(stack);
+  if (tier) {
+    crowStatusLabel.textContent = `깃털 ×${tier.featherCount}`;
+    crowStatusLabel.classList.add('is-charged');
+  } else {
+    crowStatusLabel.textContent = '까마귀 대기';
+    crowStatusLabel.classList.remove('is-charged');
+  }
+
   scoreValue.textContent = state.score.toLocaleString('ko-KR');
   highScoreValue.textContent = state.highScore.toLocaleString('ko-KR');
   titleHighScore.textContent = state.highScore.toLocaleString('ko-KR');
 
   // 흡수 충전 게이지
-  const stack = state.player.absorbStack;
   const clamped = Math.min(stack, MAX_ABSORB_DISPLAY_STACK);
   chargeCountLabel.textContent = `${stack} / ${MAX_ABSORB_DISPLAY_STACK}`;
   chargeFill.style.width = `${Math.min(100, (clamped / MAX_ABSORB_DISPLAY_STACK) * 100)}%`;
 
-  const tier = getReflectTier(stack);
-  if (!tier) {
-    chargeTierHint.textContent = state.player.absorbing
-      ? '흡수장 전개 중 — 황금 구슬을 모으세요'
-      : '황금 구슬을 흡수해 반사하세요';
-  } else {
-    chargeTierHint.textContent = `${tier.label} 준비 완료! 손을 떼면 발사`;
-  }
+  syncSoundButton();
 }
 
 function setScene(nextScene) {
@@ -185,11 +209,14 @@ function setScene(nextScene) {
   gameOverModal.classList.toggle('is-hidden', nextScene !== SCENE.GAMEOVER);
 
   if (nextScene === SCENE.CLEAR) {
+    sound.stopBgm();
+    sound.playVictoryFanfare();
     updateHighScore(state.score);
     clearModalTitle.textContent = stage.clearTitle;
     clearScoreValue.textContent = state.score.toLocaleString('ko-KR');
     clearHighScoreValue.textContent = state.highScore.toLocaleString('ko-KR');
   } else if (nextScene === SCENE.GAMEOVER) {
+    sound.stopBgm();
     updateHighScore(state.score);
     overScoreValue.textContent = state.score.toLocaleString('ko-KR');
     overHighScoreValue.textContent = state.highScore.toLocaleString('ko-KR');
@@ -199,6 +226,7 @@ function setScene(nextScene) {
 }
 
 function startNewRun() {
+  unlockAudioOnGesture();
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
   }
@@ -215,6 +243,7 @@ function startNewRun() {
 
   stageBannerTitle.textContent = stage.bannerTitle;
   setScene(SCENE.BANNER);
+  sound.startBgm();
 }
 
 function fireLionRoarReflect() {
@@ -223,14 +252,15 @@ function fireLionRoarReflect() {
 
   const tier = getReflectTier(stack);
   state.player.absorbStack = 0;
+  effects.clearCombo();
 
   const boss = stage.boss;
   const beamDamage = tier.baseDamage + stack * tier.perStackDamage;
-  const beamHalfHit = tier.beamWidth * 0.65;
+  const beamHalfHit = tier.beamWidth * 0.68;
   const alignedWithBoss =
     boss &&
     boss.hp > 0 &&
-    Math.abs(state.player.x - boss.x) <= boss.hitRadius + beamHalfHit + 16;
+    Math.abs(state.player.x - boss.x) <= boss.hitRadius + beamHalfHit + 18;
 
   const targetY = alignedWithBoss ? boss.y : 0;
 
@@ -240,6 +270,7 @@ function fireLionRoarReflect() {
     targetY,
     tier,
   });
+  sound.playReflect(tier.id);
 
   // 광선 경로 내 탄막 소거 보너스
   for (let i = bullets.bullets.length - 1; i >= 0; i -= 1) {
@@ -253,13 +284,13 @@ function fireLionRoarReflect() {
 
   if (alignedWithBoss) {
     stage.applyDamage(beamDamage);
-    effects.spawnHitBurst(boss.x, boss.y, tier.colorMid);
+    effects.spawnHitBurst(boss.x, boss.y, tier.colorMid, tier.inkEdge);
     state.score += tier.scoreBonus + stack * 30;
   } else {
     state.score += Math.round(tier.scoreBonus * 0.4);
   }
 
-  // 까마귀 유도 깃털 연사 (보스를 자동 추적해 타격)
+  // 까마귀 검은 깃털 추적 연사
   effects.spawnCrowFeathers({
     startX: state.crow.x,
     startY: state.crow.y,
@@ -267,9 +298,9 @@ function fireLionRoarReflect() {
     damage: tier.featherDamage,
   });
 
-  // 히트스톱 & 화면 흔들림
+  // 강화된 히트스톱 & 화면 흔들림
   gameLoop.triggerHitstop(tier.hitstopMs);
-  effects.addShake(tier.shakePx, 0.24 + tier.id * 0.05);
+  effects.addShake(tier.shakePx, 0.26 + tier.id * 0.05);
 
   updateHighScore(state.score);
   checkBossDefeated();
@@ -280,9 +311,10 @@ function checkBossDefeated() {
   if (state.scene !== SCENE.BATTLE) return;
   if (stage.isDefeated()) {
     const boss = stage.boss;
-    effects.spawnHitBurst(boss.x, boss.y, '#ffd166');
-    effects.spawnHitBurst(boss.x, boss.y, '#ffb8d4');
-    effects.addShake(14, 0.4);
+    effects.spawnHitBurst(boss.x, boss.y, '#ffe066', '#4a1b08');
+    effects.spawnHitBurst(boss.x, boss.y, '#f7a9c4', '#5c1f38');
+    effects.triggerScreenFlash(0.55, 0.28);
+    effects.addShake(16, 0.42);
     bullets.clear();
     state.score += 1500 + state.player.hp * 250;
     updateHighScore(state.score);
@@ -298,9 +330,11 @@ function handlePlayerHit() {
   p.hp = Math.max(0, p.hp - 1);
   p.invulnerableTimer = PLAYER_CONFIG.invulnerableMs / 1000;
   p.absorbStack = Math.max(0, Math.floor(p.absorbStack * 0.5));
+  if (p.absorbStack === 0) effects.clearCombo();
 
-  effects.spawnHitBurst(p.x, p.y, '#ff2e55');
-  effects.spawnCallout(p.x, p.y - 44, '피격!', '#ff4f79');
+  sound.playPlayerHit();
+  effects.spawnHitBurst(p.x, p.y, '#ff2859', '#16071c');
+  effects.spawnCallout(p.x, p.y - 58, '피격!', '#ff4772', '#260812');
   effects.addShake(PLAYER_CONFIG.hitShakePx, 0.28);
   gameLoop.triggerHitstop(PLAYER_CONFIG.hitHitstopMs);
 
@@ -335,18 +369,17 @@ function updatePlayerAndCrow(dt) {
   );
   p.y = Math.max(PLAYER_CONFIG.boundsTopY, Math.min(PLAYER_CONFIG.boundsBottomY, p.y));
 
-  // 까마귀 파트너 부드러운 추종
+  // 까마귀 동료 부드러운 추종
   const targetCrowX = p.x + CROW_CONFIG.offsetX;
   const targetCrowY = p.y + CROW_CONFIG.offsetY;
   const lerp = Math.min(1, dt * CROW_CONFIG.followLerp);
   state.crow.x += (targetCrowX - state.crow.x) * lerp;
   state.crow.y += (targetCrowY - state.crow.y) * lerp;
 
-  // 흡수장 전개 중 흡입 입자 생성
   if (p.absorbing) {
     state.suctionParticleAccum += dt;
-    while (state.suctionParticleAccum >= 0.045) {
-      state.suctionParticleAccum -= 0.045;
+    while (state.suctionParticleAccum >= 0.042) {
+      state.suctionParticleAccum -= 0.042;
       effects.spawnAbsorbSuctionParticle(p.x, p.y);
     }
   }
@@ -357,6 +390,7 @@ function updateGame(dt, elapsed) {
     onFeatherHit: (feather) => {
       if (state.scene !== SCENE.BATTLE) return;
       stage.applyDamage(feather.damage);
+      sound.playFeatherHit();
       state.score += 35;
       updateHighScore(state.score);
       checkBossDefeated();
@@ -386,11 +420,19 @@ function updateGame(dt, elapsed) {
     time: elapsed,
   });
 
+  // 패턴명 변경 시 상단 HUD 즉시 동기화
+  if (stage.boss && stage.boss.currentPatternName !== state.lastPatternName) {
+    patternNameLabel.textContent = stage.boss.currentPatternName;
+    state.lastPatternName = stage.boss.currentPatternName;
+  }
+
   bullets.update(dt, state.player, {
     onAbsorb: (bullet) => {
       state.player.absorbStack += 1;
       state.score += BULLET_CONFIG.absorbable.scoreOnAbsorb;
+      effects.triggerCombo(state.player.absorbStack);
       effects.spawnAbsorbBurst(bullet.x, bullet.y);
+      sound.playAbsorb(state.player.absorbStack);
       updateHighScore(state.score);
       syncHud();
     },
@@ -403,16 +445,16 @@ function updateGame(dt, elapsed) {
 function renderPlayerAndCrow(time) {
   const p = state.player;
 
-  // 흡수장 전개 시 소용돌이 먼저 렌더링
+  // 흡수장 전개 시 소용돌이
   if (p.absorbing && state.scene === SCENE.BATTLE) {
     effects.renderAbsorbVortex(ctx, p.x, p.y, p.absorbStack, time);
   }
 
-  // 까마귀 동료
-  const crowBob = Math.sin(time * 5.2) * 4;
+  // 까마귀 동료 (확대된 76px)
+  const crowBob = Math.sin(time * 5.2) * 4.5;
   drawSprite(ctx, assets, 'crowPartner', state.crow.x, state.crow.y + crowBob, CROW_CONFIG.visualSize, time);
 
-  // 피격 무적 점멸 처리 (80ms 간격)
+  // 피격 무적 점멸 (80ms)
   let playerAlpha = 1;
   if (p.invulnerableTimer > 0) {
     const blinkStep = Math.floor((p.invulnerableTimer * 1000) / PLAYER_CONFIG.blinkIntervalMs);
@@ -425,37 +467,27 @@ function renderPlayerAndCrow(time) {
   drawSprite(ctx, assets, spriteKey, p.x, p.y, PLAYER_CONFIG.visualSize, time);
   ctx.restore();
 
-  // 사자 주변 직관적인 원형 충전 게이지 + 코어 히트박스 표시
+  // 일러스트를 가리지 않는 작고 은은한 반투명 황금 코어 점 (반경 4.5~5.5px)
   if (state.scene === SCENE.BATTLE) {
-    if (p.absorbStack > 0) {
-      const ratio = Math.min(1, p.absorbStack / MAX_ABSORB_DISPLAY_STACK);
-      const tier = getReflectTier(p.absorbStack);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 46, 0, Math.PI * 2);
-      ctx.stroke();
+    const pulseT = p.absorbing ? 0.5 + 0.5 * Math.sin(time * 12) : 0;
+    const dotRadius =
+      PLAYER_CONFIG.coreDotRadiusMin +
+      (PLAYER_CONFIG.coreDotRadiusMax - PLAYER_CONFIG.coreDotRadiusMin) * pulseT;
+    const dotAlpha = p.absorbing ? 0.78 : 0.46;
 
-      ctx.strokeStyle = tier ? tier.colorMid : '#ffd166';
-      ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 코어 피격 판정 중심점 (시각 크기 약 22% / 반경 9px)
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.strokeStyle = p.absorbing ? '#ffd166' : '#ff4f79';
-    ctx.lineWidth = 2.2;
+    ctx.globalAlpha = dotAlpha;
+    ctx.fillStyle = '#ffe58f';
+    ctx.strokeStyle = 'rgba(72, 34, 14, 0.75)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, PLAYER_CONFIG.coreHitboxRadius, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, dotRadius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+
+    // 연속 흡수 콤보(×N) 한지·먹선 배지
+    effects.renderComboBadge(ctx, p.x, p.y);
   }
 }
 
@@ -470,29 +502,40 @@ function renderGame(time) {
   ctx.save();
   ctx.translate(shake.x, shake.y);
 
-  // 배경 + 벚꽃잎
-  stage.renderBackground(ctx, time);
-  effects.renderPetals(ctx);
+  // 1무대 봄 일러스트 배경 (cover + 패럴랙스/숨쉬기)
+  stage.renderBackground(ctx, time, { assets, player: state.player });
 
-  // 보스 + 탄막 + 사자/까마귀 + 광선/이펙트
+  // 보스 + 탄막 + 사자/까마귀 + 광선/이펙트 + 전경 벚꽃잎 낙화
   if (state.scene !== SCENE.TITLE) {
     stage.renderBoss(ctx, assets, time);
     bullets.render(ctx, time);
     renderPlayerAndCrow(time);
     effects.renderBeamsAndEffects(ctx);
   } else {
-    // 타이틀 배경에서도 봄 보스와 사자 실루엣이 은은하게 살아 숨쉬도록 표시
     stage.renderBoss(ctx, assets, time);
     renderPlayerAndCrow(time);
   }
 
+  effects.renderPetals(ctx);
   ctx.restore();
 }
 
-// 버튼 이벤트 연결
+// 버튼 및 사운드 토글 이벤트
 startBtn.addEventListener('click', startNewRun);
 clearRetryBtn.addEventListener('click', startNewRun);
 overRetryBtn.addEventListener('click', startNewRun);
+soundToggleBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.toggleMute();
+  syncSoundButton();
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+});
+
+// 첫 사용자 제스처 시 오디오 안전 해제
+window.addEventListener('pointerdown', unlockAudioOnGesture, { once: true });
+window.addEventListener('keydown', unlockAudioOnGesture, { once: true });
 
 // 테스트 및 검수용 상태 조회 훅
 window.__CROW_LION__ = {
@@ -500,6 +543,9 @@ window.__CROW_LION__ = {
     scene: state.scene,
     score: state.score,
     highScore: state.highScore,
+    muted: sound.isMuted(),
+    audioUnlocked: sound.unlocked,
+    comboCount: effects.comboCount,
     player: { ...state.player },
     boss: stage.boss ? { ...stage.boss } : null,
     bulletCount: bullets.bullets.length,
@@ -513,6 +559,7 @@ window.__CROW_LION__ = {
 async function init() {
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
+  syncSoundButton();
   setScene(SCENE.TITLE);
   assets = await preloadAssets();
   gameLoop.start();

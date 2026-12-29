@@ -1,4 +1,5 @@
 import {
+  COMBO_CONFIG,
   CROW_CONFIG,
   LOGICAL_WIDTH,
   LOGICAL_HEIGHT,
@@ -7,7 +8,8 @@ import {
 } from '../config.js';
 
 /**
- * 파티클, 흡수 소용돌이, 사자후 반사 광선, 까마귀 유도 깃털, 벚꽃잎, 화면 흔들림 통합 이펙트 관리자
+ * 파티클, 흡수 소용돌이, 연속 흡수 콤보 배지(×N), 사자후 광선 & 섬광,
+ * 까마귀 검은 깃털 추적 타격, 전경 벚꽃잎 낙화, 화면 흔들림 통합 이펙트 관리자
  */
 export class EffectsManager {
   constructor() {
@@ -20,22 +22,33 @@ export class EffectsManager {
     this.shakeMagnitude = 0;
     this.shakeDuration = 0;
     this.shakeTimer = 0;
+
+    // 사자후 발사 순간 화면 섬광
+    this.flashAlpha = 0;
+    this.flashTimer = 0;
+    this.flashDuration = 0.14;
+
+    // 연속 흡수 콤보 배지 상태
+    this.comboCount = 0;
+    this.comboPopTimer = 0;
+    this.comboHoldTimer = 0;
+
     this._initPetals();
   }
 
   _initPetals() {
     this.petals = [];
-    for (let i = 0; i < 28; i += 1) {
+    for (let i = 0; i < 34; i += 1) {
       this.petals.push({
         x: Math.random() * LOGICAL_WIDTH,
         y: Math.random() * LOGICAL_HEIGHT,
-        vx: -18 - Math.random() * 24,
-        vy: 28 + Math.random() * 34,
-        size: 5 + Math.random() * 6,
+        vx: -20 - Math.random() * 26,
+        vy: 30 + Math.random() * 38,
+        size: 5 + Math.random() * 6.5,
         rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 2.4,
+        rotSpeed: (Math.random() - 0.5) * 2.6,
         swayPhase: Math.random() * Math.PI * 2,
-        alpha: 0.25 + Math.random() * 0.45,
+        alpha: 0.42 + Math.random() * 0.42,
       });
     }
   }
@@ -48,9 +61,32 @@ export class EffectsManager {
     this.callouts.length = 0;
     this.shakeMagnitude = 0;
     this.shakeTimer = 0;
+    this.flashAlpha = 0;
+    this.flashTimer = 0;
+    this.comboCount = 0;
+    this.comboPopTimer = 0;
+    this.comboHoldTimer = 0;
   }
 
-  addShake(px, durationSec = 0.24) {
+  triggerCombo(count) {
+    this.comboCount = count;
+    this.comboPopTimer = COMBO_CONFIG.popDurationSec;
+    this.comboHoldTimer = COMBO_CONFIG.holdDurationSec;
+  }
+
+  clearCombo() {
+    this.comboCount = 0;
+    this.comboPopTimer = 0;
+    this.comboHoldTimer = 0;
+  }
+
+  triggerScreenFlash(alpha = 0.32, durationSec = 0.14) {
+    this.flashAlpha = Math.max(this.flashAlpha, alpha);
+    this.flashDuration = durationSec;
+    this.flashTimer = durationSec;
+  }
+
+  addShake(px, durationSec = 0.26) {
     this.shakeMagnitude = Math.max(this.shakeMagnitude, px);
     this.shakeDuration = Math.max(this.shakeDuration, durationSec);
     this.shakeTimer = Math.max(this.shakeTimer, durationSec);
@@ -69,37 +105,58 @@ export class EffectsManager {
   }
 
   spawnAbsorbBurst(x, y) {
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 9; i += 1) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 60 + Math.random() * 140;
+      const spd = 70 + Math.random() * 145;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        size: 3 + Math.random() * 3.5,
-        life: 0.28 + Math.random() * 0.16,
-        maxLife: 0.44,
-        color: i % 2 === 0 ? '#fff6bd' : '#ff9f2e',
-        additive: true,
+        size: 3.2 + Math.random() * 3.6,
+        life: 0.26 + Math.random() * 0.16,
+        maxLife: 0.42,
+        color: i % 2 === 0 ? '#fff6bd' : '#ff8c2b',
+        outline: '#3b120b',
+        additive: false,
       });
     }
   }
 
-  spawnHitBurst(x, y, color = '#ff4f79') {
-    for (let i = 0; i < 16; i += 1) {
+  spawnHitBurst(x, y, color = '#ff4772', darkOutline = '#2b101d') {
+    for (let i = 0; i < 18; i += 1) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 90 + Math.random() * 220;
+      const spd = 100 + Math.random() * 240;
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        size: 3.5 + Math.random() * 4.5,
-        life: 0.35 + Math.random() * 0.2,
-        maxLife: 0.55,
+        size: 3.5 + Math.random() * 4.8,
+        life: 0.34 + Math.random() * 0.22,
+        maxLife: 0.56,
         color,
-        additive: true,
+        outline: darkOutline,
+        additive: false,
+      });
+    }
+  }
+
+  spawnFeatherImpact(x, y) {
+    for (let i = 0; i < 10; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 85 + Math.random() * 170;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: 3.4 + Math.random() * 3.4,
+        life: 0.28 + Math.random() * 0.16,
+        maxLife: 0.44,
+        color: i % 3 === 0 ? '#ffd166' : '#241836',
+        outline: '#ffd166',
+        additive: false,
       });
     }
   }
@@ -109,24 +166,25 @@ export class EffectsManager {
     const r = PLAYER_CONFIG.absorbRadius * (0.85 + Math.random() * 0.25);
     const sx = playerX + Math.cos(a) * r;
     const sy = playerY + Math.sin(a) * r;
-    const spd = 230 + Math.random() * 90;
+    const spd = 250 + Math.random() * 90;
     this.particles.push({
       x: sx,
       y: sy,
       vx: -Math.cos(a) * spd,
       vy: -Math.sin(a) * spd,
-      size: 2.5 + Math.random() * 2.5,
-      life: 0.24,
-      maxLife: 0.24,
-      color: '#ffe082',
-      additive: true,
+      size: 2.8 + Math.random() * 2.5,
+      life: 0.22,
+      maxLife: 0.22,
+      color: '#ffdf6b',
+      outline: '#5c240a',
+      additive: false,
     });
   }
 
   spawnReflectBeam({ x, y, targetY, tier }) {
     this.beams.push({
       x,
-      startY: y - 24,
+      startY: y - 30,
       endY: Math.max(0, targetY),
       width: tier.beamWidth,
       life: tier.beamDurationMs / 1000,
@@ -136,30 +194,33 @@ export class EffectsManager {
 
     this.shockwaves.push({
       x,
-      y: y - 16,
-      radius: 22,
-      maxRadius: 90 + tier.id * 42,
-      life: 0.34,
-      maxLife: 0.34,
+      y: y - 18,
+      radius: 26,
+      maxRadius: 105 + tier.id * 48,
+      life: 0.36,
+      maxLife: 0.36,
       color: tier.colorMid,
+      ink: tier.inkEdge,
     });
 
     this.shockwaves.push({
       x,
-      y: Math.max(60, targetY),
-      radius: 18,
-      maxRadius: 72 + tier.id * 34,
-      life: 0.32,
-      maxLife: 0.32,
+      y: Math.max(70, targetY),
+      radius: 22,
+      maxRadius: 88 + tier.id * 38,
+      life: 0.34,
+      maxLife: 0.34,
       color: tier.colorOuter,
+      ink: tier.inkEdge,
     });
 
-    this.spawnCallout(x, y - 62, tier.label, tier.colorMid);
+    this.triggerScreenFlash(tier.flashAlpha ?? 0.3, 0.15);
+    this.spawnCallout(x, y - 78, tier.label, '#fff6d6', '#3d1608');
   }
 
   spawnCrowFeathers({ startX, startY, count, damage }) {
     for (let i = 0; i < count; i += 1) {
-      const spread = (i - (count - 1) / 2) * 0.34;
+      const spread = (i - (count - 1) / 2) * 0.36;
       const launchAngle = -Math.PI / 2 + spread;
       this.feathers.push({
         x: startX,
@@ -167,25 +228,25 @@ export class EffectsManager {
         vx: Math.cos(launchAngle) * CROW_CONFIG.featherSpeed * 0.72,
         vy: Math.sin(launchAngle) * CROW_CONFIG.featherSpeed * 0.72,
         damage,
-        life: 2.4,
+        life: 2.5,
         trail: [],
       });
     }
   }
 
-  spawnCallout(x, y, text, color = '#ffe58f') {
+  spawnCallout(x, y, text, color = '#fff7df', stroke = '#2b1810') {
     this.callouts.push({
       x,
       y,
       text,
       color,
-      life: 0.85,
-      maxLife: 0.85,
+      stroke,
+      life: 0.9,
+      maxLife: 0.9,
     });
   }
 
   update(dt, boss, { onFeatherHit } = {}) {
-    // 화면 흔들림 감쇠
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
       if (this.shakeTimer === 0) {
@@ -194,11 +255,26 @@ export class EffectsManager {
       }
     }
 
-    // 배경 벚꽃잎
+    if (this.flashTimer > 0) {
+      this.flashTimer = Math.max(0, this.flashTimer - dt);
+      if (this.flashTimer === 0) this.flashAlpha = 0;
+    }
+
+    if (this.comboPopTimer > 0) {
+      this.comboPopTimer = Math.max(0, this.comboPopTimer - dt);
+    }
+    if (this.comboHoldTimer > 0) {
+      this.comboHoldTimer = Math.max(0, this.comboHoldTimer - dt);
+      if (this.comboHoldTimer === 0) {
+        this.comboCount = 0;
+      }
+    }
+
+    // 전경 벚꽃잎 낙화
     for (let i = 0; i < this.petals.length; i += 1) {
       const p = this.petals[i];
-      p.swayPhase += dt * 2.1;
-      p.x += (p.vx + Math.sin(p.swayPhase) * 18) * dt;
+      p.swayPhase += dt * 2.2;
+      p.x += (p.vx + Math.sin(p.swayPhase) * 20) * dt;
       p.y += p.vy * dt;
       p.rot += p.rotSpeed * dt;
       if (p.y > LOGICAL_HEIGHT + 16) {
@@ -210,7 +286,6 @@ export class EffectsManager {
       }
     }
 
-    // 일반 파티클
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
       const p = this.particles[i];
       p.life -= dt;
@@ -220,18 +295,16 @@ export class EffectsManager {
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= 0.96;
-      p.vy *= 0.96;
+      p.vx *= 0.95;
+      p.vy *= 0.95;
     }
 
-    // 사자후 광선
     for (let i = this.beams.length - 1; i >= 0; i -= 1) {
       const b = this.beams[i];
       b.life -= dt;
       if (b.life <= 0) this.beams.splice(i, 1);
     }
 
-    // 충격파 링
     for (let i = this.shockwaves.length - 1; i >= 0; i -= 1) {
       const s = this.shockwaves[i];
       s.life -= dt;
@@ -240,10 +313,9 @@ export class EffectsManager {
         continue;
       }
       const progress = 1 - s.life / s.maxLife;
-      s.radius = 18 + (s.maxRadius - 18) * (1 - (1 - progress) * (1 - progress));
+      s.radius = 20 + (s.maxRadius - 20) * (1 - (1 - progress) * (1 - progress));
     }
 
-    // 까마귀 유도 깃털
     for (let i = this.feathers.length - 1; i >= 0; i -= 1) {
       const f = this.feathers[i];
       f.life -= dt;
@@ -263,7 +335,7 @@ export class EffectsManager {
         f.vy += (desiredVy - f.vy) * blend;
 
         if (dist <= boss.hitRadius + CROW_CONFIG.featherRadius) {
-          this.spawnHitBurst(f.x, f.y, '#ffd166');
+          this.spawnFeatherImpact(f.x, f.y);
           onFeatherHit?.(f);
           this.feathers.splice(i, 1);
           continue;
@@ -271,17 +343,16 @@ export class EffectsManager {
       }
 
       f.trail.push({ x: f.x, y: f.y });
-      if (f.trail.length > 7) f.trail.shift();
+      if (f.trail.length > 8) f.trail.shift();
 
       f.x += f.vx * dt;
       f.y += f.vy * dt;
     }
 
-    // 전투 콜아웃 텍스트
     for (let i = this.callouts.length - 1; i >= 0; i -= 1) {
       const c = this.callouts[i];
       c.life -= dt;
-      c.y -= 36 * dt;
+      c.y -= 38 * dt;
       if (c.life <= 0) this.callouts.splice(i, 1);
     }
   }
@@ -295,9 +366,12 @@ export class EffectsManager {
       ctx.rotate(p.rot);
       ctx.globalAlpha = p.alpha;
       ctx.fillStyle = i % 3 === 0 ? SPRING_PALETTE.sakuraLight : SPRING_PALETTE.sakuraPink;
+      ctx.strokeStyle = 'rgba(138, 72, 92, 0.35)';
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.size, p.size * 0.56, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, p.size, p.size * 0.54, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
     ctx.restore();
@@ -307,81 +381,103 @@ export class EffectsManager {
     const r = PLAYER_CONFIG.absorbRadius;
     ctx.save();
     ctx.translate(x, y);
-    ctx.globalCompositeOperation = 'lighter';
 
-    // 외곽 흡수 영역 글로우
-    const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, r);
-    grad.addColorStop(0, 'rgba(255, 240, 160, 0.35)');
-    grad.addColorStop(0.6, 'rgba(255, 179, 56, 0.16)');
-    grad.addColorStop(1, 'rgba(255, 120, 30, 0)');
+    // 밝은 봄 배경에서도 흡수 반경이 선명하도록 은은한 먹금 바탕 링
+    const grad = ctx.createRadialGradient(0, 0, 14, 0, 0, r);
+    grad.addColorStop(0, 'rgba(255, 224, 120, 0.34)');
+    grad.addColorStop(0.65, 'rgba(232, 134, 34, 0.18)');
+    grad.addColorStop(1, 'rgba(160, 70, 18, 0.02)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
 
-    // 회전하는 황금 소용돌이 링 2겹
-    const spinSpeed = 3.2 + Math.min(stack, 10) * 0.35;
-    ctx.strokeStyle = 'rgba(255, 214, 102, 0.82)';
-    ctx.lineWidth = 2.6;
-    ctx.setLineDash([18, 12]);
-    ctx.lineDashOffset = -time * 95;
+    // 외곽 대비 먹선 링 + 황금 점선 회전 링
+    ctx.strokeStyle = 'rgba(72, 34, 14, 0.52)';
+    ctx.lineWidth = 4.2;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255, 245, 196, 0.72)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 16]);
-    ctx.lineDashOffset = time * 120;
+    const spinSpeed = 3.4 + Math.min(stack, 10) * 0.35;
+    ctx.strokeStyle = '#ffdf70';
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([18, 12]);
+    ctx.lineDashOffset = -time * 105;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 소용돌이 호 3줄
+    ctx.strokeStyle = 'rgba(255, 248, 210, 0.88)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 14]);
+    ctx.lineDashOffset = time * 130;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.setLineDash([]);
     for (let i = 0; i < 3; i += 1) {
       const baseAngle = time * spinSpeed + (i * Math.PI * 2) / 3;
-      ctx.strokeStyle = 'rgba(255, 200, 92, 0.55)';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(242, 124, 32, 0.72)';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.82, baseAngle, baseAngle + 0.85);
+      ctx.arc(0, 0, r * 0.84, baseAngle, baseAngle + 0.85);
       ctx.stroke();
     }
 
     ctx.restore();
   }
 
+  renderComboBadge(ctx, playerX, playerY) {
+    if (this.comboCount <= 0 || this.comboHoldTimer <= 0) return;
+
+    const popRatio = COMBO_CONFIG.popDurationSec > 0 ? this.comboPopTimer / COMBO_CONFIG.popDurationSec : 0;
+    // 탄성 팝업 스케일 (1.42 -> 1.0)
+    const scale = 1 + (COMBO_CONFIG.popScale - 1) * popRatio * popRatio;
+    const alpha = Math.min(1, this.comboHoldTimer / 0.35);
+
+    const bx = Math.min(LOGICAL_WIDTH - 46, Math.max(46, playerX + COMBO_CONFIG.offsetX));
+    const by = Math.max(120, playerY + COMBO_CONFIG.offsetY);
+    drawComboBadgeShape(ctx, bx, by, this.comboCount, scale, alpha);
+  }
+
   renderBeamsAndEffects(ctx) {
     // 충격파 링
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < this.shockwaves.length; i += 1) {
       const s = this.shockwaves[i];
       const alpha = Math.max(0, s.life / s.maxLife);
-      ctx.strokeStyle = s.color;
-      ctx.globalAlpha = alpha * 0.85;
-      ctx.lineWidth = 3 + alpha * 4;
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.strokeStyle = s.ink || '#3b1408';
+      ctx.lineWidth = 5 + alpha * 4;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       ctx.stroke();
+
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2.6 + alpha * 3;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // 사자후 반사 광선 (가산 혼합 3중 코어 빔)
+    // 사자후 반사 광선
     for (let i = 0; i < this.beams.length; i += 1) {
       const b = this.beams[i];
       const ratio = Math.max(0, b.life / b.maxLife);
       drawReflectBeamShape(ctx, b.x, b.startY, b.endY, b.width, b.tier, ratio);
     }
 
-    // 까마귀 유도 깃털
-    ctx.globalCompositeOperation = 'source-over';
+    // 까마귀 검은 깃털 추적 투사체
     for (let i = 0; i < this.feathers.length; i += 1) {
       const f = this.feathers[i];
-      // 황금빛 궤적
       if (f.trail.length > 1) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 214, 102, 0.55)';
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(34, 20, 48, 0.55)';
+        ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         ctx.beginPath();
         for (let t = 0; t < f.trail.length; t += 1) {
@@ -389,6 +485,10 @@ export class EffectsManager {
           if (t === 0) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         }
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.8)';
+        ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.restore();
       }
@@ -399,35 +499,40 @@ export class EffectsManager {
       ctx.rotate(angle);
       ctx.fillStyle = '#1b1129';
       ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(13, 0);
-      ctx.quadraticCurveTo(2, -6, -12, -2);
-      ctx.lineTo(-8, 0);
-      ctx.lineTo(-12, 2);
-      ctx.quadraticCurveTo(2, 6, 13, 0);
+      ctx.moveTo(15, 0);
+      ctx.quadraticCurveTo(3, -7, -14, -2.5);
+      ctx.lineTo(-9, 0);
+      ctx.lineTo(-14, 2.5);
+      ctx.quadraticCurveTo(3, 7, 15, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
 
-    // 일반 파티클
+    // 일반 파티클 (먹선 테두리 + 선명한 코어)
     for (let i = 0; i < this.particles.length; i += 1) {
       const p = this.particles[i];
       const alpha = Math.max(0, p.life / p.maxLife);
+      const rad = p.size * (0.45 + alpha * 0.55);
       ctx.save();
-      if (p.additive) ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha;
+      if (p.outline) {
+        ctx.fillStyle = p.outline;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad + 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * (0.4 + alpha * 0.6), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 콜아웃 텍스트
-    ctx.globalCompositeOperation = 'source-over';
+    // 전투 콜아웃 텍스트
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < this.callouts.length; i += 1) {
@@ -435,45 +540,128 @@ export class EffectsManager {
       const alpha = Math.min(1, (c.life / c.maxLife) * 1.4);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = '800 18px "Pretendard", "Noto Sans KR", sans-serif';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(26, 14, 38, 0.9)';
+      ctx.font = '900 19px "Pretendard", "Noto Sans KR", sans-serif';
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = c.stroke || '#2b1810';
       ctx.strokeText(c.text, c.x, c.y);
       ctx.fillStyle = c.color;
       ctx.fillText(c.text, c.x, c.y);
       ctx.restore();
     }
+
+    // 사자후 순간 화이트/골드 화면 섬광
+    if (this.flashTimer > 0 && this.flashAlpha > 0) {
+      const ratio = this.flashDuration > 0 ? this.flashTimer / this.flashDuration : 0;
+      ctx.save();
+      ctx.globalAlpha = this.flashAlpha * ratio;
+      const fg = ctx.createRadialGradient(
+        LOGICAL_WIDTH * 0.5,
+        LOGICAL_HEIGHT * 0.5,
+        40,
+        LOGICAL_WIDTH * 0.5,
+        LOGICAL_HEIGHT * 0.5,
+        LOGICAL_HEIGHT * 0.72
+      );
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(1, '#ffe599');
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 }
 
-export function drawReflectBeamShape(ctx, x, startY, endY, width, tier, ratio = 1) {
-  const curW = width * (0.35 + ratio * 0.65);
-  const height = Math.max(10, startY - endY);
+export function drawComboBadgeShape(ctx, x, y, count, scale = 1, alpha = 1) {
+  const label = `×${count}`;
+  const isHigh = count >= 8;
+  const isMid = count >= 4;
 
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = alpha;
 
-  // 외곽 글로우 빔
-  ctx.globalAlpha = ratio * 0.55;
+  const w = count >= 10 ? 74 : 62;
+  const h = 34;
+  const r = 17;
+
+  // 그림자
+  ctx.fillStyle = 'rgba(43, 30, 22, 0.28)';
+  roundRectPath(ctx, -w / 2 + 2, -h / 2 + 3, w, h, r);
+  ctx.fill();
+
+  // 한지 크림 바탕
+  ctx.fillStyle = isHigh ? '#fff2cc' : '#faf3e4';
+  roundRectPath(ctx, -w / 2, -h / 2, w, h, r);
+  ctx.fill();
+
+  // 외곽 먹선 + 안쪽 금테
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = '#2b1e16';
+  ctx.stroke();
+
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = isHigh ? '#d9480f' : '#c8963e';
+  roundRectPath(ctx, -w / 2 + 3, -h / 2 + 3, w - 6, h - 6, r - 3);
+  ctx.stroke();
+
+  // ×N 텍스트
+  ctx.font = '900 19px "Pretendard", "Noto Sans KR", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = isHigh ? '#c92a2a' : isMid ? '#b8500a' : '#2b1e16';
+  ctx.fillText(label, 0, 1);
+
+  ctx.restore();
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+export function drawReflectBeamShape(ctx, x, startY, endY, width, tier, ratio = 1) {
+  const curW = width * (0.4 + ratio * 0.6);
+  const height = Math.max(12, startY - endY);
+
+  ctx.save();
+
+  // 밝은 봄 배경에서도 강렬하게 꽂히도록 먹선 외곽 광선 테두리
+  ctx.globalAlpha = ratio * 0.72;
+  ctx.fillStyle = tier.inkEdge || '#3d1206';
+  ctx.fillRect(x - curW * 0.74 - 3, endY, curW * 1.48 + 6, height);
+
+  // 외곽 주홍 화염 빔
+  ctx.globalAlpha = ratio * 0.88;
   ctx.fillStyle = tier.colorOuter;
-  ctx.fillRect(x - curW * 0.72, endY, curW * 1.44, height);
+  ctx.fillRect(x - curW * 0.68, endY, curW * 1.36, height);
 
   // 중간 황금 빔
-  ctx.globalAlpha = ratio * 0.85;
+  ctx.globalAlpha = ratio * 0.96;
   ctx.fillStyle = tier.colorMid;
   ctx.fillRect(x - curW * 0.42, endY, curW * 0.84, height);
 
-  // 백열 코어 빔
+  // 백열 중심 코어 빔
   ctx.globalAlpha = ratio;
   ctx.fillStyle = tier.colorCore;
-  ctx.fillRect(x - curW * 0.18, endY, curW * 0.36, height);
+  ctx.fillRect(x - curW * 0.2, endY, curW * 0.4, height);
 
-  // 발사구 & 착탄구 플레어
-  const flareGrad = ctx.createRadialGradient(x, startY, 2, x, startY, curW * 0.95);
+  // 발사구 황금 섬광
+  const flareGrad = ctx.createRadialGradient(x, startY, 3, x, startY, curW * 0.95);
   flareGrad.addColorStop(0, '#ffffff');
-  flareGrad.addColorStop(0.5, tier.colorMid);
-  flareGrad.addColorStop(1, 'rgba(255, 120, 30, 0)');
+  flareGrad.addColorStop(0.55, tier.colorMid);
+  flareGrad.addColorStop(1, 'rgba(242, 106, 27, 0)');
   ctx.fillStyle = flareGrad;
   ctx.beginPath();
   ctx.arc(x, startY, curW * 0.95, 0, Math.PI * 2);
