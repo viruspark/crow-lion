@@ -1,5 +1,5 @@
 /**
- * 까마귀사자 코어 상수 설정 (Phase 2)
+ * 까마귀사자 코어 상수 설정 (Phase 5 최종 밸런스)
  * 모든 판정·연출 수치는 knowledge/animation_rules.md(SSOT)와 일치합니다.
  */
 
@@ -15,11 +15,11 @@ export const PLAYER_CONFIG = {
   coreHitboxRadius: 8, // 실제 피격 판정 반경 8px (직경 16px)
   coreDotRadiusMin: 4.5, // 일러스트를 가리지 않는 은은한 황금 점
   coreDotRadiusMax: 5.5,
-  absorbRadius: 88,
+  absorbRadius: 90, // 넉넉한 76~90px 흡수장 최상단 튜닝
   absorbCaptureRadius: 28,
-  absorbPullSpeed: 660,
+  absorbPullSpeed: 680,
   moveSpeed: 345,
-  absorbMoveMultiplier: 0.62,
+  absorbMoveMultiplier: 0.64,
   maxHp: 4,
   invulnerableMs: 1400,
   blinkIntervalMs: 80,
@@ -204,18 +204,25 @@ export const WINTER_PALETTE = {
 };
 
 export const STAGE_BOSS_HP = {
-  spring: 1250,
-  summer: 1600,
-  autumn: 1950,
-  winter: 2300,
+  spring: 1150,
+  summer: 1500,
+  autumn: 1850,
+  winter: 2150,
+};
+
+export const STAGE_BALANCE = {
+  spring: { patternSpeedMul: 1.0, minSafeGapPx: 62 },
+  summer: { patternSpeedMul: 1.04, minSafeGapPx: 65 },
+  autumn: { patternSpeedMul: 1.06, minSafeGapPx: 69 },
+  winter: { patternSpeedMul: 1.08, minSafeGapPx: 58 },
 };
 
 export const ULTIMATE_CONFIG = {
   maxUses: 3, // 전체 1~4무대 런당 3회 한정
-  invulnerableMs: 1600,
+  invulnerableMs: 1650,
   clearRadius: 1200, // 화면 전체 적 탄막 소거
   scorePerBullet: 45,
-  bossDamage: 380,
+  bossDamage: 420,
   hitstopMs: 110,
   shakePx: 18,
   bannerDurationSec: 1.35,
